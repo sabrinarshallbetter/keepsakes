@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fff8f5" />
+    <title>Keepsakes | Character Journals</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="index.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Main sidebar">
+        <a class="brand" href="#" aria-label="Keepsakes home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewbox="0 0 32 32" fill="none">
+              <path d="M16 27S4.5 20.2 4.5 11.8A6 6 0 0 1 16 9a6 6 0 0 1 11.5 2.8C27.5 20.2 16 27 16 27Z" />
+              <path d="M10 15.5c2.4 0 4.1-1.6 4.7-4.1M17.2 20.2c2.2-.5 3.8-2.1 4.2-4.5" />
+            </svg>
+          </span>
+          <span class="brand-name">keepsakes<span class="brand-period">.</span></span>
+        </a>
+
+        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar">
+          <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14.5 5-7 7 7 7" /></svg>
+        </button>
+
+        <div class="sidebar-label">YOUR STUDIO</div>
+        <nav class="primary-nav" aria-label="Primary navigation">
+          <a class="nav-link active" id="homeNavLink" href="#" aria-current="page">
+            <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V10Z" /><path d="M9 20.5v-7h6v7" /></svg>
+            <span>Home</span>
+          </a>
+          <a class="nav-link" id="charactersNavLink" href="#characters">
+            <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 5.2a3.5 3.5 0 0 1 0 6.8m1.3 2.3a5.8 5.8 0 0 1 3.9 5.5" /></svg>
+            <span>Characters</span>
+          </a>
+          <a class="nav-link" id="journalsNavLink" href="#journals">
+            <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3.5h11.5A2.5 2.5 0 0 1 19 6v14.5H7.5A2.5 2.5 0 0 1 5 18V3.5Z" /><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H19M9 8h6m-6 3.5h6" /></svg>
+            <span>Journals</span>
+          </a>
+          <a class="nav-link" href="#tags">
+            <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 13 13 20l-9-9V4h7l9 9Z" /><circle cx="8" cy="8" r="1" /></svg>
+            <span>Tags</span>
+          </a>
+          <a class="nav-link" href="#trash">
+            <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15m-13.5 0 .8 13h10.4L18 7M9 7V4h6v3m-5 4v5m4-5v5" /></svg>
+            <span>Trash</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <button class="account-link" type="button" aria-label="Account and settings for Sam Willow">
+            <span class="avatar avatar-you">S</span>
+            <span class="account-copy"><strong>Sam Willow</strong><small>Personal space</small></span>
+            <svg class="account-more" viewbox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-content" id="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>My workspace</span><span class="breadcrumb-slash">/</span><strong id="breadcrumbCurrent">Home</strong></div>
+          <div class="topbar-actions">
+            <label class="search-box">
+              <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+              <input id="workspaceSearch" type="search" placeholder="Search your keepsakes" aria-label="Search your keepsakes" />
+              <kbd>⌘ K</kbd>
+            </label>
+            <div class="sync-status" role="status" aria-live="polite" aria-label="Cloud storage status: not connected" data-state="disconnected">
+              <span class="sync-icon" aria-hidden="true">
+                <svg viewbox="0 0 24 24" fill="none"><path d="M7.2 18.5h10.3a4 4 0 0 0 .4-8 6.1 6.1 0 0 0-11.7-1.2 4.6 4.6 0 0 0 1 9.2Z" /><path d="M12 11.5v6m-2.4-2.4L12 17.5l2.4-2.4" /></svg>
+              </span>
+              <span class="sync-copy"><strong>Cloud storage</strong><small>Not connected</small></span>
+              <span class="sync-indicator" aria-hidden="true"></span>
+            </div>
+            <button class="new-entry-button" id="startNewJournal" type="button">
+              <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg>
+              <span>New entry</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="home-content">
+          <section class="welcome-row" aria-labelledby="welcome-title">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span> THURSDAY, NOVEMBER 19, 2026</p>
+              <h1 id="welcome-title">Welcome back, Sam<span class="title-period">.</span></h1>
+              <p class="welcome-subtitle">A quiet place for all the stories you're carrying.</p>
+            </div>
+          </section>
+
+          <section class="continue-card" aria-labelledby="continue-title">
+            <div class="continue-copy">
+              <div class="section-kicker"><span class="kicker-icon">✦</span> YOUR CREATIVE SPACE</div>
+              <h2 id="continue-title">Every world begins<br />with a little wonder.</h2>
+              <p class="continue-excerpt">Gather your characters, stories, and small details in one cozy place that's yours.</p>
+              <button class="text-action" type="button" id="startFirstEntry">Start your first journal <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="continue-art" aria-hidden="true">
+              <div class="art-window">
+                <span class="window-cross window-cross-v"></span><span class="window-cross window-cross-h"></span>
+                <svg class="plant-illustration" viewbox="0 0 127 165" fill="none">
+                  <g stroke="#607e66" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M63.5 132V81" stroke-width="2.5" />
+                    <path d="m63.5 114-14-11m14-9-5-13m5 23 12-11m-12-9 3-10" stroke-width="2" />
+                  </g>
+                  <path d="M50 104C39 96 36 84 40 77c11 4 18 14 14 26l-4 1Zm9-12C49 83 48 70 54 62c10 7 14 19 9 30h-4Zm15 16c13-7 19-18 16-27-11 4-18 13-18 25l2 2Zm-9-29c-3-13 1-24 11-31 7 10 5 22-7 32l-4-1Z" fill="#7f9b78" stroke="#607e66" stroke-linejoin="round" stroke-width="1.5" />
+                  <path d="M42 130h43l-4 26a3 3 0 0 1-3 2H49a3 3 0 0 1-3-2l-4-26Z" fill="#d69a83" stroke="#b67f70" stroke-linejoin="round" stroke-width="1.5" />
+                  <rect x="39" y="127" width="49" height="7" rx="2" fill="#dfaa91" stroke="#b67f70" stroke-width="1.5" />
+                </svg>
+              </div>
+            </div>
+          </section>
+
+          <section class="section-block" id="characters" aria-labelledby="characters-title">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow section-eyebrow">PEOPLE IN YOUR WORLDS</p>
+                <h2 id="characters-title">Your characters</h2>
+              </div>
+            </div>
+            <div class="character-grid is-empty" id="characterGrid">
+              <div class="empty-state character-empty-state">
+                <span class="empty-state-icon" aria-hidden="true">✦</span>
+                <div><h3>No characters yet</h3><p>Bring someone new into your world when you're ready.</p></div>
+              </div>
+              <button class="add-character-card" type="button" id="addCharacter">
+                <span class="add-character-icon"><svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg></span>
+                <span><strong>Add a character</strong><small>Name and a few notes</small></span>
+              </button>
+            </div>
+          </section>
+
+          <section class="section-block journals-block" id="journals" aria-labelledby="journals-title">
+              <div class="section-heading compact-heading">
+                <div><p class="eyebrow section-eyebrow">LITTLE MOMENTS, KEPT</p><h2 id="journals-title">Recent journals</h2></div>
+              </div>
+              <div class="journal-list" id="journalList">
+                <div class="journal-empty-state" id="journalEmptyState">
+                  <span class="journal-empty-icon" aria-hidden="true">✿</span>
+                  <p>No journal entries yet</p>
+                  <small>Your notes and worldbuilding ideas will find a home here.</small>
+                  <button class="text-action" type="button" id="writeFirstEntry">Write your first entry <span aria-hidden="true">↗</span></button>
+                </div>
+              </div>
+          </section>
+        </div>
+
+        <section class="workspace-editor" id="journalEditor" aria-labelledby="journalTitle" hidden>
+          <div class="editor-toolbar">
+            <button class="editor-back" id="backToHome" type="button">
+              <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>
+              <span>Back to Home</span>
+            </button>
+            <span class="editor-save-status" id="editorSaveStatus" role="status" aria-live="polite">Draft not saved</span>
+            <button class="new-entry-button editor-save-button" id="saveJournal" type="button">Save draft</button>
+          </div>
+          <article class="editor-paper">
+            <p class="eyebrow section-eyebrow">A FRESH PAGE</p>
+            <label class="sr-only" for="journalTitle">Journal title</label>
+            <input class="journal-title" id="journalTitle" type="text" maxlength="100" placeholder="Untitled journal" required />
+            <time class="journal-date-line" id="journalDate"></time>
+            <label class="sr-only" for="journalBody">Journal entry</label>
+            <textarea class="journal-body" id="journalBody" placeholder="Start writing..." spellcheck="true"></textarea>
+          </article>
+        </section>
+
+        <section class="workspace-editor" id="characterEditor" aria-labelledby="characterName" hidden>
+          <div class="editor-toolbar">
+            <button class="editor-back" id="backFromCharacter" type="button">
+              <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>
+              <span>Back to Home</span>
+            </button>
+            <span class="editor-save-status" id="characterSaveStatus" role="status" aria-live="polite">Draft not saved</span>
+            <button class="new-entry-button editor-save-button" id="saveCharacter" type="button">Save character</button>
+          </div>
+          <article class="editor-paper">
+            <p class="eyebrow section-eyebrow">A NEW CHARACTER</p>
+            <label class="sr-only" for="characterName">Character name</label>
+            <input class="journal-title" id="characterName" type="text" maxlength="100" placeholder="Character name" required />
+            <time class="journal-date-line" id="characterDate"></time>
+            <label class="sr-only" for="characterDescription">Character notes</label>
+            <textarea class="journal-body" id="characterDescription" placeholder="Add a few notes about this character..." spellcheck="true"></textarea>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const appShell = document.querySelector(".app-shell");
+      const sidebar = document.querySelector("#sidebar");
+      const sidebarToggle = document.querySelector("#sidebarToggle");
+      const homeContent = document.querySelector(".home-content");
+      const journalEditor = document.querySelector("#journalEditor");
+      const characterEditor = document.querySelector("#characterEditor");
+      const journalTitle = document.querySelector("#journalTitle");
+      const journalBody = document.querySelector("#journalBody");
+      const journalDate = document.querySelector("#journalDate");
+      const characterName = document.querySelector("#characterName");
+      const characterDescription = document.querySelector("#characterDescription");
+      const characterDate = document.querySelector("#characterDate");
+      const breadcrumbCurrent = document.querySelector("#breadcrumbCurrent");
+      const editorSaveStatus = document.querySelector("#editorSaveStatus");
+      const characterSaveStatus = document.querySelector("#characterSaveStatus");
+      const homeNavLink = document.querySelector("#homeNavLink");
+      const journalsNavLink = document.querySelector("#journalsNavLink");
+      const charactersNavLink = document.querySelector("#charactersNavLink");
+      let activeDraft = { title: "", body: "" };
+      let activeJournalRow = null;
+      let activeCharacterDraft = { name: "", description: "" };
+      let activeCharacterCard = null;
+
+      const setActiveNav = (activeLink) => {
+        [homeNavLink, journalsNavLink, charactersNavLink].forEach((link) => {
+          const isActive = link === activeLink;
+          link.classList.toggle("active", isActive);
+          if (isActive) {
+            link.setAttribute("aria-current", "page");
+          } else {
+            link.removeAttribute("aria-current");
+          }
+        });
+      };
+
+      sidebarToggle.addEventListener("click", () => {
+        const collapsed = sidebar.classList.toggle("is-collapsed");
+        sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+        sidebarToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+      });
+
+      const openJournalEditor = () => {
+        homeContent.hidden = true;
+        characterEditor.hidden = true;
+        journalEditor.hidden = false;
+        appShell.classList.add("is-editor-open");
+        setActiveNav(journalsNavLink);
+        breadcrumbCurrent.textContent = activeJournalRow ? "Edit journal" : "New journal";
+        journalTitle.value = activeDraft.title;
+        journalBody.value = activeDraft.body;
+        const today = new Date();
+        journalDate.dateTime = today.toISOString().slice(0, 10);
+        journalDate.textContent = today.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+        const draftChanged = activeJournalRow
+          ? activeDraft.title !== activeJournalRow.dataset.title || activeDraft.body !== activeJournalRow.dataset.body
+          : Boolean(activeDraft.title || activeDraft.body);
+        editorSaveStatus.textContent = draftChanged ? "Unsaved changes" : activeJournalRow ? "Saved in this session" : "Draft not saved";
+        journalTitle.focus();
+      };
+
+      const openCharacterEditor = () => {
+        homeContent.hidden = true;
+        journalEditor.hidden = true;
+        characterEditor.hidden = false;
+        appShell.classList.add("is-editor-open");
+        setActiveNav(charactersNavLink);
+        breadcrumbCurrent.textContent = activeCharacterCard ? "Edit character" : "New character";
+        characterName.value = activeCharacterDraft.name;
+        characterDescription.value = activeCharacterDraft.description;
+        const today = new Date();
+        characterDate.dateTime = today.toISOString().slice(0, 10);
+        characterDate.textContent = today.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+        const draftChanged = activeCharacterCard
+          ? activeCharacterDraft.name !== activeCharacterCard.dataset.name || activeCharacterDraft.description !== activeCharacterCard.dataset.description
+          : Boolean(activeCharacterDraft.name || activeCharacterDraft.description);
+        characterSaveStatus.textContent = draftChanged ? "Unsaved changes" : activeCharacterCard ? "Saved in this session" : "Draft not saved";
+        characterName.focus();
+      };
+
+      const returnHome = () => {
+        if (!journalEditor.hidden) {
+          activeDraft = { title: journalTitle.value, body: journalBody.value };
+        }
+        if (!characterEditor.hidden) {
+          activeCharacterDraft = { name: characterName.value, description: characterDescription.value };
+        }
+        journalEditor.hidden = true;
+        characterEditor.hidden = true;
+        homeContent.hidden = false;
+        appShell.classList.remove("is-editor-open");
+        setActiveNav(homeNavLink);
+        breadcrumbCurrent.textContent = "Home";
+      };
+
+      document.querySelector("#startNewJournal").addEventListener("click", openJournalEditor);
+      document.querySelector("#startFirstEntry").addEventListener("click", openJournalEditor);
+      document.querySelector("#writeFirstEntry").addEventListener("click", openJournalEditor);
+      document.querySelector("#backToHome").addEventListener("click", returnHome);
+      document.querySelector("#backFromCharacter").addEventListener("click", returnHome);
+      document.querySelector("#homeNavLink").addEventListener("click", (event) => {
+        event.preventDefault();
+        returnHome();
+      });
+      document.querySelector("#addCharacter").addEventListener("click", () => {
+        if (activeCharacterCard) {
+          activeCharacterCard = null;
+          activeCharacterDraft = { name: "", description: "" };
+        }
+        openCharacterEditor();
+      });
+
+      const updateDraftStatus = () => {
+        activeDraft = { title: journalTitle.value, body: journalBody.value };
+        editorSaveStatus.textContent = activeJournalRow
+          ? activeDraft.title !== activeJournalRow.dataset.title || activeDraft.body !== activeJournalRow.dataset.body
+            ? "Unsaved changes"
+            : "Saved in this session"
+          : journalTitle.value || journalBody.value
+            ? "Unsaved changes"
+            : "Draft not saved";
+      };
+      journalTitle.addEventListener("input", updateDraftStatus);
+      journalBody.addEventListener("input", updateDraftStatus);
+
+      const updateCharacterDraftStatus = () => {
+        activeCharacterDraft = { name: characterName.value, description: characterDescription.value };
+        characterSaveStatus.textContent = activeCharacterCard
+          ? activeCharacterDraft.name !== activeCharacterCard.dataset.name || activeCharacterDraft.description !== activeCharacterCard.dataset.description
+            ? "Unsaved changes"
+            : "Saved in this session"
+          : characterName.value || characterDescription.value
+            ? "Unsaved changes"
+            : "Draft not saved";
+      };
+      characterName.addEventListener("input", updateCharacterDraftStatus);
+      characterDescription.addEventListener("input", updateCharacterDraftStatus);
+
+      const connectJournalRow = (row) => {
+        row.setAttribute("role", "button");
+        row.tabIndex = 0;
+        row.setAttribute("aria-label", `Open journal ${row.dataset.title}`);
+        const open = () => {
+          activeJournalRow = row;
+          activeDraft = { title: row.dataset.title, body: row.dataset.body };
+          openJournalEditor();
+        };
+        row.addEventListener("click", open);
+        row.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            open();
+          }
+        });
+      };
+
+      const connectCharacterCard = (card) => {
+        card.setAttribute("role", "button");
+        card.tabIndex = 0;
+        const open = () => {
+          if (activeCharacterCard !== card) {
+            activeCharacterDraft = { name: card.dataset.name, description: card.dataset.description };
+          }
+          activeCharacterCard = card;
+          openCharacterEditor();
+        };
+        card.addEventListener("click", open);
+        card.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            open();
+          }
+        });
+      };
+
+      document.querySelector("#saveJournal").addEventListener("click", () => {
+        const title = journalTitle.value.trim();
+        if (!title) {
+          journalTitle.reportValidity();
+          return;
+        }
+
+        const body = journalBody.value;
+        const date = new Date();
+        let row = activeJournalRow;
+        if (!row) {
+          row = document.createElement("article");
+          row.className = "journal-row";
+          row.innerHTML = '<span class="journal-date"><strong></strong><small></small></span><span class="journal-copy"><strong></strong><small>Just now <span>·</span> Personal journal</small></span><span class="journal-tag">In progress</span><span class="journal-arrow" aria-hidden="true">↗</span>';
+          connectJournalRow(row);
+          document.querySelector("#journalEmptyState")?.remove();
+        }
+        row.dataset.title = title;
+        row.dataset.body = body;
+        row.dataset.searchable = `${title} ${body}`.toLowerCase();
+        row.setAttribute("aria-label", `Open journal ${title}`);
+        row.querySelector(".journal-date strong").textContent = String(date.getDate());
+        row.querySelector(".journal-date small").textContent = date.toLocaleString("en", { month: "short" }).toUpperCase();
+        row.querySelector(".journal-copy strong").textContent = title;
+        document.querySelector("#journalList").prepend(row);
+
+        journalTitle.value = "";
+        journalBody.value = "";
+        activeDraft = { title: "", body: "" };
+        activeJournalRow = null;
+        editorSaveStatus.textContent = "Saved in this session";
+        returnHome();
+      });
+
+      document.querySelector("#saveCharacter").addEventListener("click", () => {
+        const name = characterName.value.trim();
+        if (!name) {
+          characterName.reportValidity();
+          return;
+        }
+        const description = characterDescription.value;
+        let card = activeCharacterCard;
+        if (!card) {
+          card = document.createElement("article");
+          card.className = "character-card";
+          card.innerHTML = '<div class="character-portrait portrait-new"><span class="portrait-initial"></span><span class="portrait-sparkle">✦</span></div><div class="character-info"><h3></h3><p></p><div class="character-tags"><span>Unsorted</span></div></div>';
+          connectCharacterCard(card);
+          document.querySelector(".character-empty-state")?.remove();
+          document.querySelector("#characterGrid").classList.remove("is-empty");
+        }
+        card.dataset.name = name;
+        card.dataset.description = description;
+        card.dataset.searchable = `${name} ${description}`.toLowerCase();
+        card.setAttribute("aria-label", `Open character ${name}`);
+        card.querySelector(".portrait-initial").textContent = name.charAt(0).toUpperCase();
+        card.querySelector(".character-info h3").textContent = name;
+        card.querySelector(".character-info p").textContent = description.trim() || "new to your world";
+        document.querySelector(".add-character-card").before(card);
+
+        characterName.value = "";
+        characterDescription.value = "";
+        activeCharacterDraft = { name: "", description: "" };
+        activeCharacterCard = null;
+        characterSaveStatus.textContent = "Saved in this session";
+        returnHome();
+      });
+
+      document.querySelector("#workspaceSearch").addEventListener("input", (event) => {
+        const query = event.target.value.trim().toLowerCase();
+        document.querySelectorAll("[data-searchable]").forEach((item) => {
+          item.hidden = query !== "" && !item.dataset.searchable.includes(query);
+        });
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !appShell.classList.contains("is-editor-open")) {
+          event.preventDefault();
+          document.querySelector("#workspaceSearch").focus();
+        }
+      });
+    </script>
+  </body>
+</html>
