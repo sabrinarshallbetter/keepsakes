@@ -254,6 +254,25 @@ h1 { margin-bottom: 7px; font-family: "Playfair Display", Georgia, serif; font-s
 .journal-body { display: block; width: 100%; min-height: 48vh; padding: 0; border: 0; background: transparent; color: #654d59; font-family: Georgia, serif; font-size: 16px; line-height: 1.85; resize: vertical; }
 .journal-body::placeholder { color: #b19da6; font-style: italic; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+
+.auth-screen { display: grid; min-height: 100vh; place-items: center; padding: 28px 18px; }
+.auth-card { width: min(100%, 430px); padding: 38px clamp(24px, 6vw, 48px); border: 1px solid #e8c1ce; border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+.auth-brand { margin: 0 0 35px; }
+.auth-card h1 { margin-bottom: 10px; font-size: clamp(26px, 7vw, 34px); }
+.auth-description { margin-bottom: 22px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.auth-config-notice { margin-bottom: 17px; padding: 11px 12px; border: 1px solid #e8c9a7; border-radius: 8px; background: #fff7eb; color: #7f5a3f; font-size: 11px; line-height: 1.55; }
+.auth-form { display: grid; gap: 8px; }
+.auth-form label { margin-top: 7px; color: #806875; font-size: 11px; font-weight: 600; }
+.auth-form input { width: 100%; height: 42px; padding: 0 12px; border: 1px solid #e8cbd4; border-radius: 8px; background: #fffaf8; color: var(--plum); font-size: 12px; }
+.auth-form input::placeholder { color: #b39da6; }
+.auth-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 7px; }
+.auth-submit, .auth-create { min-height: 39px; padding: 0 12px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+.auth-submit { border: 1px solid var(--rose); background: var(--rose); color: white; }
+.auth-create { border: 1px solid #ead8de; background: white; color: #876e7a; }
+.auth-submit:disabled, .auth-create:disabled, .auth-form input:disabled { cursor: not-allowed; opacity: .58; }
+.auth-feedback { min-height: 16px; margin: 2px 0 0; color: #71856a; font-size: 10px; line-height: 1.5; }
+.auth-feedback[data-error="true"] { color: #a64f5a; }
+.auth-footnote { margin: 18px 0 0; color: #9c858f; font-size: 10px; text-align: center; }
 [hidden] { display: none !important; }
 
 .sidebar.is-collapsed { width: 78px; padding-right: 12px; padding-left: 12px; }

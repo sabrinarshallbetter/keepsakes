@@ -13,7 +13,34 @@
     <link rel="stylesheet" href="index.css" />
   </head>
   <body>
-    <div class="app-shell">
+    <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
+      <div class="auth-card">
+        <a class="brand auth-brand" href="#" aria-label="Keepsakes">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewbox="0 0 32 32" fill="none"><path d="M16 27S4.5 20.2 4.5 11.8A6 6 0 0 1 16 9a6 6 0 0 1 11.5 2.8C27.5 20.2 16 27 16 27Z" /><path d="M10 15.5c2.4 0 4.1-1.6 4.7-4.1M17.2 20.2c2.2-.5 3.8-2.1 4.2-4.5" /></svg>
+          </span>
+          <span class="brand-name">keepsakes<span class="brand-period">.</span></span>
+        </a>
+        <p class="eyebrow"><span class="eyebrow-line"></span> YOUR PRIVATE STUDIO</p>
+        <h1 id="authTitle">A little space, just for you.</h1>
+        <p class="auth-description">Sign in to keep your characters and journal entries safe in your private cloud.</p>
+        <div class="auth-config-notice" id="authConfigNotice" role="status" hidden></div>
+        <form class="auth-form" id="authForm">
+          <label for="authEmail">Email address</label>
+          <input id="authEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          <label for="authPassword">Password</label>
+          <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required />
+          <p class="auth-feedback" id="authFeedback" role="status" aria-live="polite"></p>
+          <div class="auth-actions">
+            <button class="auth-submit" id="signInButton" type="submit">Sign in</button>
+            <button class="auth-create" id="signUpButton" type="button">Create account</button>
+          </div>
+        </form>
+        <p class="auth-footnote">Your notes are private to your account.</p>
+      </div>
+    </section>
+
+    <div class="app-shell" hidden>
       <aside class="sidebar" id="sidebar" aria-label="Main sidebar">
         <a class="brand" href="#" aria-label="Keepsakes home">
           <span class="brand-mark" aria-hidden="true">
@@ -54,9 +81,9 @@
         </nav>
 
         <div class="sidebar-bottom">
-          <button class="account-link" type="button" aria-label="Account and settings for Sam Willow">
+          <button class="account-link" id="signOutButton" type="button" aria-label="Sign out">
             <span class="avatar avatar-you">S</span>
-            <span class="account-copy"><strong>Sam Willow</strong><small>Personal space</small></span>
+            <span class="account-copy"><strong id="accountName">Account</strong><small id="accountEmail">Sign out</small></span>
             <svg class="account-more" viewbox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
           </button>
         </div>
@@ -71,7 +98,7 @@
               <input id="workspaceSearch" type="search" placeholder="Search your keepsakes" aria-label="Search your keepsakes" />
               <kbd>⌘ K</kbd>
             </label>
-            <div class="sync-status" role="status" aria-live="polite" aria-label="Cloud storage status: not connected" data-state="disconnected">
+            <div class="sync-status" id="syncStatus" role="status" aria-live="polite" aria-label="Cloud storage status: not connected" data-state="disconnected">
               <span class="sync-icon" aria-hidden="true">
                 <svg viewbox="0 0 24 24" fill="none"><path d="M7.2 18.5h10.3a4 4 0 0 0 .4-8 6.1 6.1 0 0 0-11.7-1.2 4.6 4.6 0 0 0 1 9.2Z" /><path d="M12 11.5v6m-2.4-2.4L12 17.5l2.4-2.4" /></svg>
               </span>
@@ -191,7 +218,17 @@
       </main>
     </div>
 
-    <script>
+    <script type="module">
+      import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
+
+      const authScreen = document.querySelector("#authScreen");
+      const authForm = document.querySelector("#authForm");
+      const authEmail = document.querySelector("#authEmail");
+      const authPassword = document.querySelector("#authPassword");
+      const authFeedback = document.querySelector("#authFeedback");
+      const authConfigNotice = document.querySelector("#authConfigNotice");
+      const signInButton = document.querySelector("#signInButton");
+      const signUpButton = document.querySelector("#signUpButton");
       const appShell = document.querySelector(".app-shell");
       const sidebar = document.querySelector("#sidebar");
       const sidebarToggle = document.querySelector("#sidebarToggle");
@@ -210,10 +247,109 @@
       const homeNavLink = document.querySelector("#homeNavLink");
       const journalsNavLink = document.querySelector("#journalsNavLink");
       const charactersNavLink = document.querySelector("#charactersNavLink");
+      const syncStatus = document.querySelector("#syncStatus");
+      const accountName = document.querySelector("#accountName");
+      const accountEmail = document.querySelector("#accountEmail");
+      const characterGrid = document.querySelector("#characterGrid");
+      const journalList = document.querySelector("#journalList");
       let activeDraft = { title: "", body: "" };
       let activeJournalRow = null;
       let activeCharacterDraft = { name: "", description: "" };
       let activeCharacterCard = null;
+      let activeUserId = null;
+      let supabaseClient = null;
+
+      const configIsReady = SUPABASE_URL.startsWith("https://")
+        && !SUPABASE_URL.includes("YOUR-PROJECT")
+        && SUPABASE_PUBLISHABLE_KEY.length > 20
+        && !SUPABASE_PUBLISHABLE_KEY.includes("YOUR_SUPABASE");
+
+      const setSyncState = (state, message) => {
+        syncStatus.dataset.state = state;
+        syncStatus.querySelector(".sync-copy small").textContent = message;
+        syncStatus.setAttribute("aria-label", `Cloud storage status: ${message.toLowerCase()}`);
+      };
+
+      const showAuthMessage = (message, isError = false) => {
+        authFeedback.textContent = message;
+        authFeedback.dataset.error = String(isError);
+      };
+
+      const resetWorkspace = () => {
+        document.querySelectorAll(".character-card, .journal-row").forEach((item) => item.remove());
+        document.querySelector(".character-empty-state")?.remove();
+        const characterEmpty = document.createElement("div");
+        characterEmpty.className = "empty-state character-empty-state";
+        characterEmpty.innerHTML = '<span class="empty-state-icon" aria-hidden="true">✦</span><div><h3>No characters yet</h3><p>Bring someone new into your world when you are ready.</p></div>';
+        characterGrid.prepend(characterEmpty);
+        characterGrid.classList.add("is-empty");
+        document.querySelector("#journalEmptyState")?.remove();
+        const journalEmpty = document.createElement("div");
+        journalEmpty.className = "journal-empty-state";
+        journalEmpty.id = "journalEmptyState";
+        journalEmpty.innerHTML = '<span class="journal-empty-icon" aria-hidden="true">✿</span><p>No journal entries yet</p><small>Your notes and worldbuilding ideas will find a home here.</small><button class="text-action" type="button" id="writeFirstEntry">Write your first entry <span aria-hidden="true">↗</span></button>';
+        journalList.append(journalEmpty);
+        journalEmpty.querySelector("#writeFirstEntry").addEventListener("click", openJournalEditor);
+        activeDraft = { title: "", body: "" };
+        activeJournalRow = null;
+        activeCharacterDraft = { name: "", description: "" };
+        activeCharacterCard = null;
+        journalTitle.value = "";
+        journalBody.value = "";
+        characterName.value = "";
+        characterDescription.value = "";
+        document.querySelector("#workspaceSearch").value = "";
+        journalEditor.hidden = true;
+        characterEditor.hidden = true;
+        homeContent.hidden = false;
+        appShell.classList.remove("is-editor-open");
+        setActiveNav(homeNavLink);
+        breadcrumbCurrent.textContent = "Home";
+      };
+
+      const clearAuthentication = () => {
+        activeUserId = null;
+        resetWorkspace();
+        appShell.hidden = true;
+        authScreen.hidden = false;
+        authPassword.value = "";
+        setSyncState("disconnected", "Not connected");
+      };
+
+      const loadWorkspace = async (user) => {
+        activeUserId = user.id;
+        accountEmail.textContent = user.email || "Signed in";
+        accountName.textContent = user.email?.split("@")[0] || "Your account";
+        document.querySelector(".avatar-you").textContent = (user.email?.charAt(0) || "K").toUpperCase();
+        authScreen.hidden = true;
+        appShell.hidden = false;
+        resetWorkspace();
+        setSyncState("syncing", "Loading...");
+
+        try {
+          const [charactersResult, journalsResult] = await Promise.all([
+            supabaseClient.from("characters").select("id, name, description, created_at").order("created_at", { ascending: false }),
+            supabaseClient.from("journals").select("id, title, body, created_at").order("created_at", { ascending: false }),
+          ]);
+          if (activeUserId !== user.id) return;
+          if (charactersResult.error || journalsResult.error) {
+            throw charactersResult.error || journalsResult.error;
+          }
+
+          charactersResult.data.forEach(renderCharacter);
+          journalsResult.data.forEach(renderJournal);
+          setSyncState("synced", "Connected");
+        } catch (error) {
+          if (activeUserId !== user.id) return;
+          console.error("Could not load Keepsakes data:", error);
+          setSyncState("error", "Could not load");
+        }
+      };
+
+      const setAuthControlsDisabled = (disabled) => {
+        authForm.querySelectorAll("input, button").forEach((control) => { control.disabled = disabled; });
+      };
+      setAuthControlsDisabled(true);
 
       const setActiveNav = (activeLink) => {
         [homeNavLink, journalsNavLink, charactersNavLink].forEach((link) => {
@@ -248,7 +384,7 @@
         const draftChanged = activeJournalRow
           ? activeDraft.title !== activeJournalRow.dataset.title || activeDraft.body !== activeJournalRow.dataset.body
           : Boolean(activeDraft.title || activeDraft.body);
-        editorSaveStatus.textContent = draftChanged ? "Unsaved changes" : activeJournalRow ? "Saved in this session" : "Draft not saved";
+        editorSaveStatus.textContent = draftChanged ? "Unsaved changes" : activeJournalRow ? "Saved to cloud" : "Draft not saved";
         journalTitle.focus();
       };
 
@@ -267,7 +403,7 @@
         const draftChanged = activeCharacterCard
           ? activeCharacterDraft.name !== activeCharacterCard.dataset.name || activeCharacterDraft.description !== activeCharacterCard.dataset.description
           : Boolean(activeCharacterDraft.name || activeCharacterDraft.description);
-        characterSaveStatus.textContent = draftChanged ? "Unsaved changes" : activeCharacterCard ? "Saved in this session" : "Draft not saved";
+        characterSaveStatus.textContent = draftChanged ? "Unsaved changes" : activeCharacterCard ? "Saved to cloud" : "Draft not saved";
         characterName.focus();
       };
 
@@ -308,7 +444,7 @@
         editorSaveStatus.textContent = activeJournalRow
           ? activeDraft.title !== activeJournalRow.dataset.title || activeDraft.body !== activeJournalRow.dataset.body
             ? "Unsaved changes"
-            : "Saved in this session"
+            : "Saved to cloud"
           : journalTitle.value || journalBody.value
             ? "Unsaved changes"
             : "Draft not saved";
@@ -321,7 +457,7 @@
         characterSaveStatus.textContent = activeCharacterCard
           ? activeCharacterDraft.name !== activeCharacterCard.dataset.name || activeCharacterDraft.description !== activeCharacterCard.dataset.description
             ? "Unsaved changes"
-            : "Saved in this session"
+            : "Saved to cloud"
           : characterName.value || characterDescription.value
             ? "Unsaved changes"
             : "Draft not saved";
@@ -332,7 +468,7 @@
       const connectJournalRow = (row) => {
         row.setAttribute("role", "button");
         row.tabIndex = 0;
-        row.setAttribute("aria-label", `Open journal ${row.dataset.title}`);
+        row.setAttribute("aria-label", `Open journal ${row.dataset.title || ""}`);
         const open = () => {
           activeJournalRow = row;
           activeDraft = { title: row.dataset.title, body: row.dataset.body };
@@ -366,7 +502,43 @@
         });
       };
 
-      document.querySelector("#saveJournal").addEventListener("click", () => {
+      const renderJournal = (record) => {
+        document.querySelector("#journalEmptyState")?.remove();
+        const row = document.createElement("article");
+        row.className = "journal-row";
+        row.innerHTML = '<span class="journal-date"><strong></strong><small></small></span><span class="journal-copy"><strong></strong><small>Personal journal</small></span><span class="journal-tag">In progress</span><span class="journal-arrow" aria-hidden="true">↗</span>';
+        row.dataset.id = record.id;
+        row.dataset.title = record.title;
+        row.dataset.body = record.body || "";
+        row.dataset.createdAt = record.created_at;
+        row.dataset.searchable = `${record.title} ${record.body || ""}`.toLowerCase();
+        const date = new Date(record.created_at);
+        row.querySelector(".journal-date strong").textContent = String(date.getDate());
+        row.querySelector(".journal-date small").textContent = date.toLocaleString("en", { month: "short" }).toUpperCase();
+        row.querySelector(".journal-copy strong").textContent = record.title;
+        connectJournalRow(row);
+        journalList.append(row);
+      };
+
+      const renderCharacter = (record) => {
+        document.querySelector(".character-empty-state")?.remove();
+        characterGrid.classList.remove("is-empty");
+        const card = document.createElement("article");
+        card.className = "character-card";
+        card.innerHTML = '<div class="character-portrait portrait-new"><span class="portrait-initial"></span><span class="portrait-sparkle">✦</span></div><div class="character-info"><h3></h3><p></p><div class="character-tags"><span>Unsorted</span></div></div>';
+        card.dataset.id = record.id;
+        card.dataset.name = record.name;
+        card.dataset.description = record.description || "";
+        card.dataset.searchable = `${record.name} ${record.description || ""}`.toLowerCase();
+        card.querySelector(".portrait-initial").textContent = record.name.charAt(0).toUpperCase();
+        card.querySelector(".character-info h3").textContent = record.name;
+        card.querySelector(".character-info p").textContent = record.description?.trim() || "new to your world";
+        card.setAttribute("aria-label", `Open character ${record.name}`);
+        connectCharacterCard(card);
+        document.querySelector(".add-character-card").before(card);
+      };
+
+      document.querySelector("#saveJournal").addEventListener("click", async () => {
         const title = journalTitle.value.trim();
         if (!title) {
           journalTitle.reportValidity();
@@ -374,63 +546,102 @@
         }
 
         const body = journalBody.value;
-        const date = new Date();
+        const saveButton = document.querySelector("#saveJournal");
+        saveButton.disabled = true;
+        editorSaveStatus.textContent = "Saving to cloud...";
+        setSyncState("syncing", "Saving...");
         let row = activeJournalRow;
-        if (!row) {
-          row = document.createElement("article");
-          row.className = "journal-row";
-          row.innerHTML = '<span class="journal-date"><strong></strong><small></small></span><span class="journal-copy"><strong></strong><small>Just now <span>·</span> Personal journal</small></span><span class="journal-tag">In progress</span><span class="journal-arrow" aria-hidden="true">↗</span>';
-          connectJournalRow(row);
-          document.querySelector("#journalEmptyState")?.remove();
-        }
-        row.dataset.title = title;
-        row.dataset.body = body;
-        row.dataset.searchable = `${title} ${body}`.toLowerCase();
-        row.setAttribute("aria-label", `Open journal ${title}`);
-        row.querySelector(".journal-date strong").textContent = String(date.getDate());
-        row.querySelector(".journal-date small").textContent = date.toLocaleString("en", { month: "short" }).toUpperCase();
-        row.querySelector(".journal-copy strong").textContent = title;
-        document.querySelector("#journalList").prepend(row);
+        try {
+          const record = { title, body, user_id: activeUserId };
+          const request = row
+            ? supabaseClient.from("journals").update(record).eq("id", row.dataset.id).select("id, title, body, created_at").single()
+            : supabaseClient.from("journals").insert(record).select("id, title, body, created_at").single();
+          const { data, error } = await request;
+          if (error) throw error;
 
-        journalTitle.value = "";
-        journalBody.value = "";
-        activeDraft = { title: "", body: "" };
-        activeJournalRow = null;
-        editorSaveStatus.textContent = "Saved in this session";
-        returnHome();
+          if (!row) {
+            document.querySelector("#journalEmptyState")?.remove();
+            row = document.createElement("article");
+            row.className = "journal-row";
+            row.innerHTML = '<span class="journal-date"><strong></strong><small></small></span><span class="journal-copy"><strong></strong><small>Personal journal</small></span><span class="journal-tag">In progress</span><span class="journal-arrow" aria-hidden="true">↗</span>';
+            connectJournalRow(row);
+          }
+          row.dataset.id = data.id;
+          row.dataset.title = data.title;
+          row.dataset.body = data.body || "";
+          row.dataset.createdAt = data.created_at;
+          row.dataset.searchable = `${data.title} ${data.body || ""}`.toLowerCase();
+          row.setAttribute("aria-label", `Open journal ${data.title}`);
+          const date = new Date(data.created_at);
+          row.querySelector(".journal-date strong").textContent = String(date.getDate());
+          row.querySelector(".journal-date small").textContent = date.toLocaleString("en", { month: "short" }).toUpperCase();
+          row.querySelector(".journal-copy strong").textContent = data.title;
+          journalList.prepend(row);
+
+          activeDraft = { title: "", body: "" };
+          activeJournalRow = null;
+          editorSaveStatus.textContent = "Saved to cloud";
+          setSyncState("synced", "Connected");
+          returnHome();
+        } catch (error) {
+          console.error("Could not save journal:", error);
+          editorSaveStatus.textContent = "Could not save";
+          setSyncState("error", "Sync failed");
+        } finally {
+          saveButton.disabled = false;
+        }
       });
 
-      document.querySelector("#saveCharacter").addEventListener("click", () => {
+      document.querySelector("#saveCharacter").addEventListener("click", async () => {
         const name = characterName.value.trim();
         if (!name) {
           characterName.reportValidity();
           return;
         }
         const description = characterDescription.value;
+        const saveButton = document.querySelector("#saveCharacter");
+        saveButton.disabled = true;
+        characterSaveStatus.textContent = "Saving to cloud...";
+        setSyncState("syncing", "Saving...");
         let card = activeCharacterCard;
-        if (!card) {
-          card = document.createElement("article");
-          card.className = "character-card";
-          card.innerHTML = '<div class="character-portrait portrait-new"><span class="portrait-initial"></span><span class="portrait-sparkle">✦</span></div><div class="character-info"><h3></h3><p></p><div class="character-tags"><span>Unsorted</span></div></div>';
-          connectCharacterCard(card);
-          document.querySelector(".character-empty-state")?.remove();
-          document.querySelector("#characterGrid").classList.remove("is-empty");
-        }
-        card.dataset.name = name;
-        card.dataset.description = description;
-        card.dataset.searchable = `${name} ${description}`.toLowerCase();
-        card.setAttribute("aria-label", `Open character ${name}`);
-        card.querySelector(".portrait-initial").textContent = name.charAt(0).toUpperCase();
-        card.querySelector(".character-info h3").textContent = name;
-        card.querySelector(".character-info p").textContent = description.trim() || "new to your world";
-        document.querySelector(".add-character-card").before(card);
+        try {
+          const record = { name, description, user_id: activeUserId };
+          const request = card
+            ? supabaseClient.from("characters").update(record).eq("id", card.dataset.id).select("id, name, description, created_at").single()
+            : supabaseClient.from("characters").insert(record).select("id, name, description, created_at").single();
+          const { data, error } = await request;
+          if (error) throw error;
 
-        characterName.value = "";
-        characterDescription.value = "";
-        activeCharacterDraft = { name: "", description: "" };
-        activeCharacterCard = null;
-        characterSaveStatus.textContent = "Saved in this session";
-        returnHome();
+          if (!card) {
+            document.querySelector(".character-empty-state")?.remove();
+            characterGrid.classList.remove("is-empty");
+            card = document.createElement("article");
+            card.className = "character-card";
+            card.innerHTML = '<div class="character-portrait portrait-new"><span class="portrait-initial"></span><span class="portrait-sparkle">✦</span></div><div class="character-info"><h3></h3><p></p><div class="character-tags"><span>Unsorted</span></div></div>';
+            connectCharacterCard(card);
+          }
+          card.dataset.id = data.id;
+          card.dataset.name = data.name;
+          card.dataset.description = data.description || "";
+          card.dataset.searchable = `${data.name} ${data.description || ""}`.toLowerCase();
+          card.setAttribute("aria-label", `Open character ${data.name}`);
+          card.querySelector(".portrait-initial").textContent = data.name.charAt(0).toUpperCase();
+          card.querySelector(".character-info h3").textContent = data.name;
+          card.querySelector(".character-info p").textContent = data.description?.trim() || "new to your world";
+          document.querySelector(".add-character-card").before(card);
+
+          activeCharacterDraft = { name: "", description: "" };
+          activeCharacterCard = null;
+          characterSaveStatus.textContent = "Saved to cloud";
+          setSyncState("synced", "Connected");
+          returnHome();
+        } catch (error) {
+          console.error("Could not save character:", error);
+          characterSaveStatus.textContent = "Could not save";
+          setSyncState("error", "Sync failed");
+        } finally {
+          saveButton.disabled = false;
+        }
       });
 
       document.querySelector("#workspaceSearch").addEventListener("input", (event) => {
@@ -446,6 +657,102 @@
           document.querySelector("#workspaceSearch").focus();
         }
       });
+
+      const setAuthBusy = (busy) => {
+        signInButton.disabled = busy;
+        signUpButton.disabled = busy;
+      };
+
+      authForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!supabaseClient) return;
+        setAuthBusy(true);
+        showAuthMessage("Signing in...");
+        try {
+          const { error } = await supabaseClient.auth.signInWithPassword({
+            email: authEmail.value.trim(),
+            password: authPassword.value,
+          });
+          if (error) {
+            showAuthMessage(error.message, true);
+          } else {
+            showAuthMessage("Signed in. Loading your keepsakes...");
+          }
+        } catch (error) {
+          console.error("Could not sign in:", error);
+          showAuthMessage("Sign-in request failed. Check your connection and try again.", true);
+        } finally {
+          setAuthBusy(false);
+        }
+      });
+
+      signUpButton.addEventListener("click", async () => {
+        if (!supabaseClient || !authForm.reportValidity()) return;
+        setAuthBusy(true);
+        showAuthMessage("Creating your account...");
+        try {
+          const { data, error } = await supabaseClient.auth.signUp({
+            email: authEmail.value.trim(),
+            password: authPassword.value,
+          });
+          if (error) {
+            showAuthMessage(error.message, true);
+          } else if (!data.session) {
+            showAuthMessage("Check your email to confirm your account, then sign in.");
+          } else {
+            showAuthMessage("Account created. Loading your keepsakes...");
+          }
+        } catch (error) {
+          console.error("Could not create account:", error);
+          showAuthMessage("Account request failed. Check your connection and try again.", true);
+        } finally {
+          setAuthBusy(false);
+        }
+      });
+
+      document.querySelector("#signOutButton").addEventListener("click", async () => {
+        setSyncState("syncing", "Signing out...");
+        try {
+          const { error } = await supabaseClient.auth.signOut();
+          if (error) {
+            console.error("Could not sign out:", error);
+            setSyncState("error", "Could not sign out");
+          }
+        } catch (error) {
+          console.error("Could not sign out:", error);
+          setSyncState("error", "Could not sign out");
+        }
+      });
+
+      const initializeSupabase = async () => {
+        if (!configIsReady) {
+          authConfigNotice.hidden = false;
+          authConfigNotice.textContent = "Finish Supabase setup: add your project URL and publishable key in supabase-config.js, then apply supabase-schema.sql in your project.";
+          return;
+        }
+        try {
+          const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+          supabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+          setAuthControlsDisabled(false);
+          supabaseClient.auth.onAuthStateChange((event, session) => {
+            if (event === "SIGNED_OUT" || !session) {
+              clearAuthentication();
+              showAuthMessage("");
+              return;
+            }
+            if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+              window.setTimeout(() => {
+                if (activeUserId !== session.user.id) void loadWorkspace(session.user);
+              }, 0);
+            }
+          });
+        } catch (error) {
+          console.error("Could not load the Supabase client:", error);
+          authConfigNotice.hidden = false;
+          authConfigNotice.textContent = "Could not load Supabase. Check your internet connection and reload the page.";
+        }
+      };
+      void initializeSupabase();
     </script>
   </body>
 </html>
