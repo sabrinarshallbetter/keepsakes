@@ -4,6 +4,8 @@
 
 Keepsakes uses Supabase Auth with email and password. Character and journal data is stored in Supabase and protected by row-level security so authenticated users can access only their own rows.
 
+The Journals sidebar item opens [`journals.html`](./journals.html), a dedicated journal list and editor. The Home page's journal shortcuts open the same page; choosing an entry from Home opens that entry for editing.
+
 1. Create a Supabase project.
 2. In the Supabase SQL Editor, run [`supabase-schema.sql`](./supabase-schema.sql).
 3. Copy the project URL and the project's **publishable key** (or legacy `anon` key) from the Supabase API settings into [`supabase-config.js`](./supabase-config.js).

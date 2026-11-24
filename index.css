@@ -237,6 +237,11 @@ h1 { margin-bottom: 7px; font-family: "Playfair Display", Georgia, serif; font-s
 .journal-copy small span { margin: 0 3px; color: #c9aab6; }
 .journal-tag { margin-left: auto; padding: 4px 7px; border: 1px solid #f0d7df; border-radius: 12px; background: #fcf2f4; color: #aa7487; font-size: 8px; white-space: nowrap; }
 .journal-arrow { color: #bd94a3; font-size: 13px; }
+.journals-page .journals-block { margin-top: 0; }
+.journals-page-heading { align-items: flex-start; }
+.journals-page-heading .welcome-subtitle { margin: 8px 0 0; }
+.journal-page-feedback:empty { display: none; }
+.journal-page-feedback { margin: 0 0 10px; color: #a64f5a; font-size: 11px; }
 
 .app-shell.is-editor-open .search-box, .app-shell.is-editor-open #startNewJournal { display: none; }
 .workspace-editor { width: min(100%, 1350px); margin: 0 auto; padding: 24px clamp(28px, 4.3vw, 65px) 40px; }

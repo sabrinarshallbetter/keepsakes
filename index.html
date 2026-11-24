@@ -66,7 +66,7 @@
             <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 5.2a3.5 3.5 0 0 1 0 6.8m1.3 2.3a5.8 5.8 0 0 1 3.9 5.5" /></svg>
             <span>Characters</span>
           </a>
-          <a class="nav-link" id="journalsNavLink" href="#journals">
+          <a class="nav-link" id="journalsNavLink" href="journals.html">
             <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3.5h11.5A2.5 2.5 0 0 1 19 6v14.5H7.5A2.5 2.5 0 0 1 5 18V3.5Z" /><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H19M9 8h6m-6 3.5h6" /></svg>
             <span>Journals</span>
           </a>
@@ -289,7 +289,7 @@
         journalEmpty.id = "journalEmptyState";
         journalEmpty.innerHTML = '<span class="journal-empty-icon" aria-hidden="true">✿</span><p>No journal entries yet</p><small>Your notes and worldbuilding ideas will find a home here.</small><button class="text-action" type="button" id="writeFirstEntry">Write your first entry <span aria-hidden="true">↗</span></button>';
         journalList.append(journalEmpty);
-        journalEmpty.querySelector("#writeFirstEntry").addEventListener("click", openJournalEditor);
+        journalEmpty.querySelector("#writeFirstEntry").addEventListener("click", () => goToJournals(true));
         activeDraft = { title: "", body: "" };
         activeJournalRow = null;
         activeCharacterDraft = { name: "", description: "" };
@@ -422,9 +422,13 @@
         breadcrumbCurrent.textContent = "Home";
       };
 
-      document.querySelector("#startNewJournal").addEventListener("click", openJournalEditor);
-      document.querySelector("#startFirstEntry").addEventListener("click", openJournalEditor);
-      document.querySelector("#writeFirstEntry").addEventListener("click", openJournalEditor);
+      const goToJournals = (createNew = false) => {
+        window.location.href = createNew ? "journals.html?new=1" : "journals.html";
+      };
+
+      document.querySelector("#startNewJournal").addEventListener("click", () => goToJournals(true));
+      document.querySelector("#startFirstEntry").addEventListener("click", () => goToJournals(true));
+      document.querySelector("#writeFirstEntry").addEventListener("click", () => goToJournals(true));
       document.querySelector("#backToHome").addEventListener("click", returnHome);
       document.querySelector("#backFromCharacter").addEventListener("click", returnHome);
       document.querySelector("#homeNavLink").addEventListener("click", (event) => {
@@ -470,9 +474,7 @@
         row.tabIndex = 0;
         row.setAttribute("aria-label", `Open journal ${row.dataset.title || ""}`);
         const open = () => {
-          activeJournalRow = row;
-          activeDraft = { title: row.dataset.title, body: row.dataset.body };
-          openJournalEditor();
+          window.location.href = `journals.html?id=${encodeURIComponent(row.dataset.id)}`;
         };
         row.addEventListener("click", open);
         row.addEventListener("keydown", (event) => {
