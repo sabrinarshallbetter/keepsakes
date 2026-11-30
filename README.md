@@ -10,10 +10,10 @@ The Characters sidebar item opens [`characters.html`](./characters.html), a dedi
 
 The Tags and Trash sidebar items open [`tags.html`](./tags.html) and [`trash.html`](./trash.html). These are authenticated placeholder pages for now; tag assignment and deletion/recovery are not implemented or stored in Supabase yet.
 
-The journal editor supports ordered text, heading, sticky-note, and external-link blocks. Journal `body` remains a searchable plain-text summary while the structured blocks are stored in the `blocks` JSONB column.
+The journal editor supports ordered text, heading, sticky-note, external-link, photo-placeholder, and audio-placeholder blocks. Journal `body` remains a searchable plain-text summary while structured blocks and per-journal cover settings are stored in JSONB columns. Photo and MP3 uploads/playback are planned for a later update.
 
 1. Create a Supabase project.
-2. In the Supabase SQL Editor, run [`supabase-schema.sql`](./supabase-schema.sql). If you already ran an earlier version, run the updated script again to add journal blocks and migrate existing journal text into a text block.
+2. In the Supabase SQL Editor, run [`supabase-schema.sql`](./supabase-schema.sql). If you already ran an earlier version, run the updated script again to add journal blocks and settings and migrate existing journal text into a text block.
 3. Copy the project URL and the project's **publishable key** (or legacy `anon` key) from the Supabase API settings into [`supabase-config.js`](./supabase-config.js).
    - These values are intended to be used in a browser. Never put a `service_role` or secret key in this app.
 4. In Supabase Auth settings, enable email/password sign-in. If email confirmation is enabled, configure the site URL and redirect URLs for your local and deployed addresses.

@@ -12,11 +12,15 @@ create table if not exists public.journals (
   title text not null check (char_length(btrim(title)) between 1 and 100),
   body text not null default '',
   blocks jsonb not null default '[]'::jsonb,
+  settings jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 
 alter table public.journals
   add column if not exists blocks jsonb not null default '[]'::jsonb;
+
+alter table public.journals
+  add column if not exists settings jsonb not null default '{}'::jsonb;
 
 update public.journals
 set blocks = jsonb_build_array(
