@@ -365,6 +365,7 @@ const renderJournal = (record) => {
 };
 
 const loadJournals = async (user) => {
+  if (activeUserId === user.id) return;
   activeUserId = user.id;
   accountEmail.textContent = user.email || "Signed in";
   accountName.textContent = user.email?.split("@")[0] || "Your account";
@@ -585,19 +586,22 @@ const initializeSupabase = async () => {
   try {
     const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
     supabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-    setAuthControlsDisabled(false);
     supabaseClient.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || !session) {
+      if (event === "SIGNED_OUT") {
         clearAuthentication();
         showAuthMessage("");
         return;
       }
-      if (event === "INITIAL_SESSION" || event === "SIGNED_IN") {
+      if (session && ["INITIAL_SESSION", "SIGNED_IN", "TOKEN_REFRESHED"].includes(event)) {
         window.setTimeout(() => {
           if (activeUserId !== session.user.id) void loadJournals(session.user);
         }, 0);
       }
     });
+    const { data: { session }, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    setAuthControlsDisabled(false);
+    if (session) await loadJournals(session.user);
   } catch (error) {
     console.error("Could not load the Supabase client:", error);
     authConfigNotice.hidden = false;
