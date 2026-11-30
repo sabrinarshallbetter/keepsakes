@@ -6,8 +6,14 @@ Keepsakes uses Supabase Auth with email and password. Character and journal data
 
 The Journals sidebar item opens [`journals.html`](./journals.html), a dedicated journal list and editor. The Home page's journal shortcuts open the same page; choosing an entry from Home opens that entry for editing.
 
+The Characters sidebar item opens [`characters.html`](./characters.html), a dedicated character collection and editor. Home character cards and the add-character shortcut open the corresponding character on that page.
+
+The Tags and Trash sidebar items open [`tags.html`](./tags.html) and [`trash.html`](./trash.html). These are authenticated placeholder pages for now; tag assignment and deletion/recovery are not implemented or stored in Supabase yet.
+
+The journal editor supports ordered text, heading, sticky-note, and external-link blocks. Journal `body` remains a searchable plain-text summary while the structured blocks are stored in the `blocks` JSONB column.
+
 1. Create a Supabase project.
-2. In the Supabase SQL Editor, run [`supabase-schema.sql`](./supabase-schema.sql).
+2. In the Supabase SQL Editor, run [`supabase-schema.sql`](./supabase-schema.sql). If you already ran an earlier version, run the updated script again to add journal blocks and migrate existing journal text into a text block.
 3. Copy the project URL and the project's **publishable key** (or legacy `anon` key) from the Supabase API settings into [`supabase-config.js`](./supabase-config.js).
    - These values are intended to be used in a browser. Never put a `service_role` or secret key in this app.
 4. In Supabase Auth settings, enable email/password sign-in. If email confirmation is enabled, configure the site URL and redirect URLs for your local and deployed addresses.

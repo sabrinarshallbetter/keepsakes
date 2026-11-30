@@ -57,7 +57,7 @@
             <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V10Z" /><path d="M9 20.5v-7h6v7" /></svg>
             <span>Home</span>
           </a>
-          <a class="nav-link" href="index.html#characters">
+          <a class="nav-link" href="characters.html">
             <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 5.2a3.5 3.5 0 0 1 0 6.8m1.3 2.3a5.8 5.8 0 0 1 3.9 5.5" /></svg>
             <span>Characters</span>
           </a>
@@ -141,8 +141,15 @@
             <label class="sr-only" for="journalTitle">Journal title</label>
             <input class="journal-title" id="journalTitle" type="text" maxlength="100" placeholder="Untitled journal" required />
             <time class="journal-date-line" id="journalDate"></time>
-            <label class="sr-only" for="journalBody">Journal entry</label>
-            <textarea class="journal-body" id="journalBody" placeholder="Start writing..." spellcheck="true"></textarea>
+            <div class="journal-hotbar" role="toolbar" aria-label="Add content to journal">
+              <span class="hotbar-label">ADD TO PAGE</span>
+              <button class="hotbar-button" type="button" data-add-block="text" aria-label="Add text block"><span aria-hidden="true">¶</span> Text</button>
+              <button class="hotbar-button" type="button" data-add-block="heading" aria-label="Add heading block"><span aria-hidden="true">H</span> Heading</button>
+              <button class="hotbar-button" type="button" data-add-block="sticky" aria-label="Add sticky note"><span aria-hidden="true">▤</span> Sticky note</button>
+              <button class="hotbar-button" type="button" data-add-block="link" aria-label="Add external link"><span aria-hidden="true">↗</span> Link</button>
+            </div>
+            <div class="journal-blocks" id="journalBlocks" aria-label="Journal content blocks"></div>
+            <p class="journal-blocks-empty" id="journalBlocksEmpty">Choose a tool above to add your first page element.</p>
           </article>
         </section>
       </main>

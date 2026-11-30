@@ -11,8 +11,23 @@ create table if not exists public.journals (
   user_id uuid not null references auth.users (id) on delete cascade,
   title text not null check (char_length(btrim(title)) between 1 and 100),
   body text not null default '',
+  blocks jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+
+alter table public.journals
+  add column if not exists blocks jsonb not null default '[]'::jsonb;
+
+update public.journals
+set blocks = jsonb_build_array(
+  jsonb_build_object(
+    'id', gen_random_uuid()::text,
+    'type', 'text',
+    'text', body
+  )
+)
+where blocks = '[]'::jsonb
+  and nullif(body, '') is not null;
 
 create index if not exists characters_user_created_idx
   on public.characters (user_id, created_at desc);
