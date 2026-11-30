@@ -18,6 +18,13 @@ const journalTitle = document.querySelector("#journalTitle");
 const journalDate = document.querySelector("#journalDate");
 const journalBlocks = document.querySelector("#journalBlocks");
 const journalBlocksEmpty = document.querySelector("#journalBlocksEmpty");
+const journalCanvasStage = document.querySelector("#journalCanvasStage");
+const journalStickyCanvas = document.querySelector("#journalStickyCanvas");
+const journalCoverPreview = document.querySelector("#journalCoverPreview");
+const journalCoverTitle = document.querySelector("#journalCoverTitle");
+const journalCoverStyle = document.querySelector("#journalCoverStyle");
+const journalCoverColor = document.querySelector("#journalCoverColor");
+const stickySnapToggle = document.querySelector("#stickySnapToggle");
 const editorSaveStatus = document.querySelector("#editorSaveStatus");
 const breadcrumbCurrent = document.querySelector("#breadcrumbCurrent");
 const journalPageFeedback = document.querySelector("#journalPageFeedback");
@@ -29,6 +36,8 @@ let supabaseClient = null;
 let activeUserId = null;
 let activeJournalRow = null;
 let activeBlocks = [];
+let activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
+let stickySnapEnabled = false;
 
 const configIsReady = SUPABASE_URL.startsWith("https://")
   && !SUPABASE_URL.includes("YOUR-PROJECT")
@@ -37,10 +46,20 @@ const configIsReady = SUPABASE_URL.startsWith("https://")
 
 const createBlock = (type, values = {}) => ({ id: crypto.randomUUID(), type, ...values });
 
+const normalizeSettings = (settings) => {
+  const coverStyle = ["linen", "gingham", "botanical", "plain"].includes(settings?.coverStyle)
+    ? settings.coverStyle
+    : "linen";
+  const coverColor = /^#[0-9a-f]{6}$/i.test(settings?.coverColor || "")
+    ? settings.coverColor
+    : "#c97591";
+  return { coverStyle, coverColor };
+};
+
 const blocksFromRecord = (record) => {
   if (Array.isArray(record.blocks) && record.blocks.length) {
     return record.blocks
-      .filter((block) => block && ["text", "heading", "sticky", "link"].includes(block.type))
+      .filter((block) => block && ["text", "heading", "sticky", "link", "photo", "audio"].includes(block.type))
       .map((block) => ({ ...block, id: typeof block.id === "string" ? block.id : crypto.randomUUID() }));
   }
   return record.body ? [createBlock("text", { text: record.body })] : [];
@@ -49,6 +68,8 @@ const blocksFromRecord = (record) => {
 const bodyFromBlocks = (blocks) => blocks.map((block) => {
   if (block.type === "text" || block.type === "heading" || block.type === "sticky") return block.text || "";
   if (block.type === "link") return [block.label, block.url].filter(Boolean).join(" ");
+  if (block.type === "photo") return block.caption ? `Photo: ${block.caption}` : "";
+  if (block.type === "audio") return block.caption ? `Audio: ${block.caption}` : "";
   return "";
 }).filter(Boolean).join("\n\n");
 
@@ -79,6 +100,7 @@ const updateJournalRow = (row, record) => {
   row.dataset.title = record.title;
   row.dataset.body = record.body || searchableText;
   row.dataset.blocks = JSON.stringify(blocks);
+  row.dataset.settings = JSON.stringify(normalizeSettings(record.settings));
   row.dataset.createdAt = record.created_at;
   row.dataset.searchable = `${record.title} ${searchableText}`.toLowerCase();
   row.setAttribute("aria-label", `Open journal ${record.title}`);
@@ -95,19 +117,46 @@ const showJournalList = () => {
   breadcrumbCurrent.textContent = "Journals";
 };
 
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+const renderCover = () => {
+  const settings = normalizeSettings(activeSettings);
+  activeSettings = settings;
+  journalCoverPreview.dataset.style = settings.coverStyle;
+  journalCoverPreview.style.setProperty("--cover-color", settings.coverColor);
+  journalCoverStyle.value = settings.coverStyle;
+  journalCoverColor.value = settings.coverColor;
+  journalCoverTitle.textContent = journalTitle.value.trim() || "Untitled journal";
+};
+
 const renderBlocks = () => {
   journalBlocks.replaceChildren();
+  journalStickyCanvas.replaceChildren();
   journalBlocksEmpty.hidden = activeBlocks.length > 0;
 
   activeBlocks.forEach((block, index) => {
     const section = document.createElement("section");
-    section.className = "journal-block";
+    const isSticky = block.type === "sticky";
+    section.className = isSticky ? "journal-block journal-floating-sticky" : "journal-block";
     section.dataset.blockId = block.id;
+    if (isSticky) {
+      section.tabIndex = 0;
+      section.setAttribute("role", "group");
+      section.setAttribute("aria-label", "Sticky note. Use arrow keys to move.");
+    }
+
     const header = document.createElement("div");
     header.className = "journal-block-header";
     const typeLabel = document.createElement("span");
     typeLabel.className = "journal-block-type";
-    typeLabel.textContent = ({ text: "Text", heading: "Heading", sticky: "Sticky note", link: "External link" })[block.type];
+    typeLabel.textContent = ({
+      text: "Text",
+      heading: "Heading",
+      sticky: "Sticky note · drag to move",
+      link: "External link",
+      photo: "Photo",
+      audio: "Audio",
+    })[block.type];
     header.append(typeLabel);
 
     const actions = document.createElement("div");
@@ -123,8 +172,29 @@ const renderBlocks = () => {
       button.addEventListener("click", callback);
       actions.append(button);
     };
-    addAction("Move block up", "↑", () => moveBlock(index, -1), index === 0);
-    addAction("Move block down", "↓", () => moveBlock(index, 1), index === activeBlocks.length - 1);
+    if (isSticky) {
+      addAction("Bring note forward", "↟", () => {
+        const layers = activeBlocks.filter((item) => item.type === "sticky").map((item) => Number(item.layer) || 0);
+        block.layer = Math.max(0, ...layers) + 1;
+        renderBlocks();
+        updateDraftStatus();
+      });
+      addAction("Send note backward", "↡", () => {
+        const layers = activeBlocks.filter((item) => item.type === "sticky").map((item) => Number(item.layer) || 0);
+        block.layer = Math.min(0, ...layers) - 1;
+        renderBlocks();
+        updateDraftStatus();
+      });
+      addAction("Reset note position", "⌂", () => {
+        block.x = 0.62;
+        block.y = 0.12;
+        renderBlocks();
+        updateDraftStatus();
+      });
+    } else {
+      addAction("Move block up", "↑", () => moveBlock(index, -1), index === 0);
+      addAction("Move block down", "↓", () => moveBlock(index, 1), index === activeBlocks.length - 1);
+    }
     addAction("Duplicate block", "⧉", () => duplicateBlock(index));
     addAction("Remove block", "×", () => removeBlock(index));
     header.append(actions);
@@ -183,6 +253,29 @@ const renderBlocks = () => {
       attachBlockInput(input, block, "text");
       sticky.append(input);
       section.append(sticky);
+    } else if (block.type === "photo" || block.type === "audio") {
+      const placeholder = document.createElement("div");
+      placeholder.className = `journal-media-placeholder journal-media-placeholder-${block.type}`;
+      const icon = document.createElement("span");
+      icon.className = "journal-media-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = block.type === "photo" ? "▧" : "♫";
+      const title = document.createElement("strong");
+      title.textContent = block.type === "photo" ? "Photo block" : "MP3 audio block";
+      const description = document.createElement("small");
+      description.textContent = block.type === "photo"
+        ? "Photo uploads and placement will be available in a later update."
+        : "MP3 uploads and playback will be available in a later update.";
+      const caption = document.createElement("input");
+      caption.className = "journal-link-input";
+      caption.type = "text";
+      caption.maxLength = 180;
+      caption.placeholder = block.type === "photo" ? "Photo caption or alt text" : "Audio title or note";
+      caption.setAttribute("aria-label", block.type === "photo" ? "Photo caption or alt text" : "Audio title or note");
+      caption.value = block.caption || "";
+      attachBlockInput(caption, block, "caption");
+      placeholder.append(icon, title, description, caption);
+      section.append(placeholder);
     } else if (block.type === "link") {
       const fields = document.createElement("div");
       fields.className = "journal-link-fields";
@@ -231,7 +324,81 @@ const renderBlocks = () => {
       updatePreview();
     }
 
-    journalBlocks.append(section);
+    const container = isSticky ? journalStickyCanvas : journalBlocks;
+    container.append(section);
+
+    if (isSticky) {
+      const stageWidth = Math.max(journalCanvasStage.clientWidth, 1);
+      const stageHeight = Math.max(journalCanvasStage.clientHeight, 1);
+      const maxX = Math.max(0, (stageWidth - section.offsetWidth) / stageWidth);
+      const maxY = Math.max(0, (stageHeight - section.offsetHeight) / stageHeight);
+      block.x = clamp(Number.isFinite(block.x) ? block.x : 0.62, 0, maxX);
+      block.y = clamp(Number.isFinite(block.y) ? block.y : 0.12, 0, maxY);
+      section.style.left = `${block.x * 100}%`;
+      section.style.top = `${block.y * 100}%`;
+      section.style.zIndex = String(10 + (Number(block.layer) || 0));
+
+      const moveNote = (event) => {
+        if (event.target.closest("button, input, textarea, select")) return;
+        event.preventDefault();
+        const stageRect = journalCanvasStage.getBoundingClientRect();
+        const noteRect = section.getBoundingClientRect();
+        const offsetX = event.clientX - noteRect.left;
+        const offsetY = event.clientY - noteRect.top;
+        const handle = header;
+        handle.setPointerCapture(event.pointerId);
+        const onMove = (moveEvent) => {
+          const width = Math.max(journalCanvasStage.clientWidth, 1);
+          const height = Math.max(journalCanvasStage.clientHeight, 1);
+          let left = clamp(moveEvent.clientX - stageRect.left - offsetX, 0, Math.max(0, width - section.offsetWidth));
+          let top = clamp(moveEvent.clientY - stageRect.top - offsetY, 0, Math.max(0, height - section.offsetHeight));
+          if (stickySnapEnabled) {
+            left = clamp(Math.round(left / 20) * 20, 0, Math.max(0, width - section.offsetWidth));
+            top = clamp(Math.round(top / 20) * 20, 0, Math.max(0, height - section.offsetHeight));
+          }
+          block.x = left / width;
+          block.y = top / height;
+          section.style.left = `${block.x * 100}%`;
+          section.style.top = `${block.y * 100}%`;
+        };
+        const onEnd = () => {
+          handle.removeEventListener("pointermove", onMove);
+          handle.removeEventListener("pointerup", onEnd);
+          handle.removeEventListener("pointercancel", onEnd);
+          updateDraftStatus();
+        };
+        handle.addEventListener("pointermove", onMove);
+        handle.addEventListener("pointerup", onEnd, { once: true });
+        handle.addEventListener("pointercancel", onEnd, { once: true });
+      };
+      header.addEventListener("pointerdown", moveNote);
+      section.addEventListener("keydown", (event) => {
+        if (event.target !== section) return;
+        const directions = {
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+        };
+        const direction = directions[event.key];
+        if (!direction) return;
+        event.preventDefault();
+        const width = Math.max(journalCanvasStage.clientWidth, 1);
+        const height = Math.max(journalCanvasStage.clientHeight, 1);
+        const step = event.shiftKey ? 40 : 12;
+        let left = clamp(block.x * width + direction[0] * step, 0, Math.max(0, width - section.offsetWidth));
+        let top = clamp(block.y * height + direction[1] * step, 0, Math.max(0, height - section.offsetHeight));
+        if (stickySnapEnabled) {
+          left = clamp(Math.round(left / 20) * 20, 0, Math.max(0, width - section.offsetWidth));
+          top = clamp(Math.round(top / 20) * 20, 0, Math.max(0, height - section.offsetHeight));
+        }
+        block.x = left / width;
+        block.y = top / height;
+        section.style.left = `${block.x * 100}%`;
+        section.style.top = `${block.y * 100}%`;
+        updateDraftStatus();
+      });
+    }
   });
 };
 
@@ -256,15 +423,23 @@ const addBlock = (type) => {
   const defaults = {
     text: { text: "" },
     heading: { text: "" },
-    sticky: { text: "", color: "yellow" },
+    sticky: {
+      text: "",
+      color: "yellow",
+      x: 0.62 + (activeBlocks.filter((block) => block.type === "sticky").length % 3) * 0.06,
+      y: 0.12 + (activeBlocks.filter((block) => block.type === "sticky").length % 3) * 0.07,
+      layer: activeBlocks.filter((block) => block.type === "sticky").length,
+    },
     link: { label: "", url: "" },
+    photo: { caption: "" },
+    audio: { caption: "" },
   };
   if (!defaults[type]) return;
   const block = createBlock(type, defaults[type]);
   activeBlocks.push(block);
   renderBlocks();
   updateDraftStatus();
-  journalBlocks.querySelector(`[data-block-id="${block.id}"] input, [data-block-id="${block.id}"] textarea`)?.focus();
+  journalCanvasStage.querySelector(`[data-block-id="${block.id}"] input, [data-block-id="${block.id}"] textarea`)?.focus();
 };
 
 const moveBlock = (index, direction) => {
@@ -277,10 +452,16 @@ const moveBlock = (index, direction) => {
 
 const duplicateBlock = (index) => {
   const duplicate = { ...activeBlocks[index], id: crypto.randomUUID() };
+  if (duplicate.type === "sticky") {
+    duplicate.x = clamp((Number(duplicate.x) || 0.62) + 0.04, 0, 1);
+    duplicate.y = clamp((Number(duplicate.y) || 0.12) + 0.04, 0, 1);
+    const layers = activeBlocks.filter((block) => block.type === "sticky").map((block) => Number(block.layer) || 0);
+    duplicate.layer = Math.max(0, ...layers) + 1;
+  }
   activeBlocks.splice(index + 1, 0, duplicate);
   renderBlocks();
   updateDraftStatus();
-  journalBlocks.querySelector(`[data-block-id="${duplicate.id}"] input, [data-block-id="${duplicate.id}"] textarea`)?.focus();
+  journalCanvasStage.querySelector(`[data-block-id="${duplicate.id}"] input, [data-block-id="${duplicate.id}"] textarea`)?.focus();
 };
 
 const removeBlock = (index) => {
@@ -327,6 +508,8 @@ const resetJournalView = () => {
   searchInput.value = "";
   journalTitle.value = "";
   activeBlocks = [];
+  activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
+  renderCover();
   renderBlocks();
   activeJournalRow = null;
   showJournalList();
@@ -378,7 +561,7 @@ const loadJournals = async (user) => {
   try {
     const { data, error } = await supabaseClient
       .from("journals")
-      .select("id, title, body, blocks, created_at")
+      .select("id, title, body, blocks, settings, created_at")
       .order("created_at", { ascending: false });
     if (activeUserId !== user.id) return;
     if (error) throw error;
@@ -404,7 +587,7 @@ const loadJournals = async (user) => {
     if (activeUserId !== user.id) return;
     console.error("Could not load journals:", error);
     setSyncState("error", "Could not load");
-    journalPageFeedback.textContent = "Could not load your journals. If this is the first time using journal blocks, run the updated supabase-schema.sql in your project.";
+    journalPageFeedback.textContent = "Could not load your journals. Run the updated supabase-schema.sql to add the latest journal blocks and settings columns.";
   }
 };
 
@@ -414,6 +597,7 @@ const openJournalEditor = (row = null) => {
       body: row.dataset.body,
       blocks: JSON.parse(row.dataset.blocks || "[]"),
     });
+    activeSettings = normalizeSettings(JSON.parse(row.dataset.settings || "{}"));
   }
   activeJournalRow = row;
   journalHome.hidden = true;
@@ -424,6 +608,7 @@ const openJournalEditor = (row = null) => {
   const date = row?.dataset.createdAt ? new Date(row.dataset.createdAt) : new Date();
   journalDate.dateTime = date.toISOString().slice(0, 10);
   journalDate.textContent = date.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
+  renderCover();
   renderBlocks();
   editorSaveStatus.textContent = row ? "Saved to cloud" : "Draft not saved";
   journalTitle.focus();
@@ -432,6 +617,7 @@ const openJournalEditor = (row = null) => {
 const createNewEntry = () => {
   activeJournalRow = null;
   activeBlocks = [];
+  activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
   journalTitle.value = "";
   openJournalEditor();
 };
@@ -444,6 +630,7 @@ const updateDraftStatus = () => {
   const changed = activeJournalRow
     ? journalTitle.value.trim() !== activeJournalRow.dataset.title
       || JSON.stringify(activeBlocks) !== activeJournalRow.dataset.blocks
+      || JSON.stringify(activeSettings) !== activeJournalRow.dataset.settings
     : Boolean(journalTitle.value.trim() || activeBlocks.length);
   editorSaveStatus.textContent = changed ? "Unsaved changes" : activeJournalRow ? "Saved to cloud" : "Draft not saved";
 };
@@ -461,6 +648,22 @@ document.querySelectorAll("[data-add-block]").forEach((button) => {
   button.addEventListener("click", () => addBlock(button.dataset.addBlock));
 });
 journalTitle.addEventListener("input", updateDraftStatus);
+journalTitle.addEventListener("input", renderCover);
+journalCoverStyle.addEventListener("change", () => {
+  activeSettings.coverStyle = journalCoverStyle.value;
+  renderCover();
+  updateDraftStatus();
+});
+journalCoverColor.addEventListener("input", () => {
+  activeSettings.coverColor = journalCoverColor.value;
+  renderCover();
+  updateDraftStatus();
+});
+stickySnapToggle.addEventListener("click", () => {
+  stickySnapEnabled = !stickySnapEnabled;
+  stickySnapToggle.setAttribute("aria-pressed", String(stickySnapEnabled));
+  stickySnapToggle.textContent = `Snap: ${stickySnapEnabled ? "on" : "off"}`;
+});
 
 searchInput.addEventListener("input", () => {
   const query = searchInput.value.trim().toLowerCase();
@@ -491,10 +694,11 @@ document.querySelector("#saveJournal").addEventListener("click", async () => {
   try {
     const blocks = activeBlocks.map((block) => ({ ...block }));
     const body = bodyFromBlocks(blocks);
-    const record = { title, body, blocks, user_id: activeUserId };
+    const settings = normalizeSettings(activeSettings);
+    const record = { title, body, blocks, settings, user_id: activeUserId };
     const request = activeJournalRow
-      ? supabaseClient.from("journals").update(record).eq("id", activeJournalRow.dataset.id).select("id, title, body, blocks, created_at").single()
-      : supabaseClient.from("journals").insert(record).select("id, title, body, blocks, created_at").single();
+      ? supabaseClient.from("journals").update(record).eq("id", activeJournalRow.dataset.id).select("id, title, body, blocks, settings, created_at").single()
+      : supabaseClient.from("journals").insert(record).select("id, title, body, blocks, settings, created_at").single();
     const { data, error } = await request;
     if (error) throw error;
 
@@ -510,6 +714,7 @@ document.querySelector("#saveJournal").addEventListener("click", async () => {
     journalList.prepend(row);
     activeJournalRow = null;
     activeBlocks = [];
+    activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
     editorSaveStatus.textContent = "Saved to cloud";
     setSyncState("synced", "Connected");
     showJournalList();

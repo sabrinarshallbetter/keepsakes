@@ -138,6 +138,27 @@
           </div>
           <article class="editor-paper">
             <p class="eyebrow section-eyebrow">A FRESH PAGE</p>
+            <section class="journal-cover-settings" aria-label="Journal cover settings">
+              <div class="journal-cover-preview" id="journalCoverPreview" data-style="linen">
+                <span class="journal-cover-kicker">A KEEPSAKES JOURNAL</span>
+                <div class="journal-cover-image-placeholder" aria-label="Cover image uploads will be available later">
+                  <span aria-hidden="true">✿</span>
+                  <small>Cover image uploads are coming later</small>
+                </div>
+                <strong id="journalCoverTitle">Untitled journal</strong>
+              </div>
+              <div class="journal-cover-controls">
+                <label for="journalCoverStyle">Cover style</label>
+                <select id="journalCoverStyle">
+                  <option value="linen">Soft linen</option>
+                  <option value="gingham">Pink gingham</option>
+                  <option value="botanical">Botanical</option>
+                  <option value="plain">Simple</option>
+                </select>
+                <label for="journalCoverColor">Cover color</label>
+                <input id="journalCoverColor" type="color" value="#c97591" />
+              </div>
+            </section>
             <label class="sr-only" for="journalTitle">Journal title</label>
             <input class="journal-title" id="journalTitle" type="text" maxlength="100" placeholder="Untitled journal" required />
             <time class="journal-date-line" id="journalDate"></time>
@@ -147,9 +168,15 @@
               <button class="hotbar-button" type="button" data-add-block="heading" aria-label="Add heading block"><span aria-hidden="true">H</span> Heading</button>
               <button class="hotbar-button" type="button" data-add-block="sticky" aria-label="Add sticky note"><span aria-hidden="true">▤</span> Sticky note</button>
               <button class="hotbar-button" type="button" data-add-block="link" aria-label="Add external link"><span aria-hidden="true">↗</span> Link</button>
+              <button class="hotbar-button" type="button" data-add-block="photo" aria-label="Add photo block"><span aria-hidden="true">▧</span> Photo</button>
+              <button class="hotbar-button" type="button" data-add-block="audio" aria-label="Add audio block"><span aria-hidden="true">♫</span> Audio</button>
+              <button class="hotbar-button sticky-snap-toggle" id="stickySnapToggle" type="button" aria-pressed="false">Snap: off</button>
             </div>
-            <div class="journal-blocks" id="journalBlocks" aria-label="Journal content blocks"></div>
-            <p class="journal-blocks-empty" id="journalBlocksEmpty">Choose a tool above to add your first page element.</p>
+            <div class="journal-canvas-stage" id="journalCanvasStage">
+              <div class="journal-blocks" id="journalBlocks" aria-label="Journal content blocks"></div>
+              <div class="journal-sticky-canvas" id="journalStickyCanvas" aria-label="Floating sticky notes"></div>
+              <p class="journal-blocks-empty" id="journalBlocksEmpty">Choose a tool above to add your first page element.</p>
+            </div>
           </article>
         </section>
       </main>
