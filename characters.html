@@ -25,7 +25,7 @@
         <h1 id="authTitle">A little space, just for you.</h1>
         <p class="auth-description">Sign in to keep your characters and journal entries safe in your private cloud.</p>
         <div class="auth-config-notice" id="authConfigNotice" role="status" hidden></div>
-        <form class="auth-form" id="authForm" method="post" action="characters.html">
+        <form class="auth-form" id="authForm" method="post" action="characters.html" onsubmit="return false">
           <label for="authEmail">Email address</label>
           <input id="authEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
           <label for="authPassword">Password</label>
@@ -123,7 +123,7 @@
               </div>
               <button class="add-character-card" type="button" id="addFirstCharacter">
                 <span class="add-character-icon"><svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg></span>
-                <span><strong>Add a character</strong><small>Name and a few notes</small></span>
+                <span><strong>Add a character</strong><small>Pages, notes, and details</small></span>
               </button>
             </div>
           </section>
@@ -135,16 +135,93 @@
               <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>
               <span>Back to Characters</span>
             </button>
+            <button class="editor-history-button" id="undoCharacterAction" type="button" aria-label="Undo last character action" title="Undo (Control/Command+Z)" disabled>↶ Undo</button>
+            <button class="editor-history-button" id="redoCharacterAction" type="button" aria-label="Redo character action" title="Redo (Control/Command+Shift+Z)" disabled>↷ Redo</button>
             <span class="editor-save-status" id="characterSaveStatus" role="status" aria-live="polite">Draft not saved</span>
             <button class="new-entry-button editor-save-button" id="saveCharacter" type="button">Save character</button>
           </div>
           <article class="editor-paper">
-            <p class="eyebrow section-eyebrow">A NEW CHARACTER</p>
+            <p class="eyebrow section-eyebrow">CHARACTER PROFILE</p>
+            <section class="journal-cover-settings" aria-label="Character profile appearance">
+              <div class="journal-cover-preview" id="characterCoverPreview" data-style="linen">
+                <span class="journal-cover-kicker">A KEEPSAKES CHARACTER</span>
+                <div class="journal-cover-image-placeholder" aria-label="Portrait uploads will be available later">
+                  <span aria-hidden="true">✦</span>
+                  <small>Portrait uploads are coming later</small>
+                </div>
+                <strong id="characterCoverTitle">Untitled character</strong>
+              </div>
+              <div class="journal-cover-controls">
+                <div class="journal-appearance-control">
+                  <label for="characterCoverStyle">Cover style</label>
+                  <select id="characterCoverStyle">
+                    <option value="linen">Soft linen</option>
+                    <option value="gingham">Pink gingham</option>
+                    <option value="plain">Simple</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="characterPalettePreset">Color palette</label>
+                  <select id="characterPalettePreset">
+                    <option value="rose">Rose keepsake</option>
+                    <option value="plum">Quiet plum</option>
+                    <option value="botanical">Soft botanical</option>
+                    <option value="lavender">Lavender dusk</option>
+                    <option value="custom">Custom colors</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="characterPaperStyle">Paper style</label>
+                  <select id="characterPaperStyle">
+                    <option value="blank">Blank</option>
+                    <option value="lined">Lined</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="characterWritingFont">Writing font</label>
+                  <select id="characterWritingFont" aria-describedby="characterFontHint">
+                    <option value="lora">Lora · bookish serif</option>
+                    <option value="nunito">Nunito · soft rounded</option>
+                    <option value="kalam">Kalam · handwritten</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="characterCoverColor">Cover color</label>
+                  <input id="characterCoverColor" type="color" value="#c97591" aria-describedby="characterAppearanceHint" />
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="characterPaperAccentColor">Paper accent</label>
+                  <input id="characterPaperAccentColor" type="color" value="#c97591" aria-describedby="characterAppearanceHint" />
+                </div>
+                <small class="journal-appearance-hint" id="characterFontHint">Changes the profile title and writing blocks.</small>
+                <small class="journal-appearance-hint" id="characterAppearanceHint">Adjust either color to create a custom palette.</small>
+              </div>
+            </section>
             <label class="sr-only" for="characterName">Character name</label>
             <input class="journal-title" id="characterName" type="text" maxlength="100" placeholder="Character name" required />
             <time class="journal-date-line" id="characterDate"></time>
-            <label class="sr-only" for="characterDescription">Character notes</label>
-            <textarea class="journal-body" id="characterDescription" placeholder="Add a few notes about this character..." spellcheck="true"></textarea>
+            <div class="journal-hotbar" role="toolbar" aria-label="Add content to character profile">
+              <span class="hotbar-label">ADD TO PROFILE</span>
+              <button class="hotbar-button" type="button" data-add-character-block="text" aria-label="Add text block"><span aria-hidden="true">¶</span> Text</button>
+              <button class="hotbar-button" type="button" data-add-character-block="heading" aria-label="Add heading block"><span aria-hidden="true">H</span> Heading</button>
+              <button class="hotbar-button" type="button" data-add-character-block="sticky" aria-label="Add sticky note"><span aria-hidden="true">▤</span> Sticky note</button>
+              <button class="hotbar-button" type="button" data-add-character-block="link" aria-label="Add external link"><span aria-hidden="true">↗</span> Link</button>
+              <button class="hotbar-button" type="button" data-add-character-block="photo" aria-label="Add portrait block"><span aria-hidden="true">▧</span> Portrait</button>
+              <button class="hotbar-button" type="button" data-add-character-block="audio" aria-label="Add voice note block"><span aria-hidden="true">♫</span> Voice note</button>
+              <button class="hotbar-button sticky-snap-toggle" id="characterStickySnapToggle" type="button" aria-pressed="false">Snap: off</button>
+            </div>
+            <div class="journal-page-toolbar" aria-label="Character profile pages">
+              <label for="characterPageSelect">PAGE</label>
+              <select id="characterPageSelect" aria-label="Select character profile page"></select>
+              <button class="journal-page-action" id="addCharacterPage" type="button">+ Add page</button>
+              <button class="journal-page-action journal-page-delete" id="deleteCharacterPage" type="button">Delete page</button>
+            </div>
+            <div class="journal-canvas-stage" id="characterCanvasStage">
+              <div class="journal-blocks" id="characterBlocks" aria-label="Character profile content blocks"></div>
+              <div class="journal-sticky-canvas" id="characterStickyCanvas" aria-label="Floating character notes"></div>
+              <p class="journal-blocks-empty" id="characterBlocksEmpty">Choose a tool above to add your first profile detail.</p>
+            </div>
           </article>
         </section>
       </main>

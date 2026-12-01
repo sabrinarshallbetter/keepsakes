@@ -1,5 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
 import { mountDocumentAssistant } from "./document-assistant.js";
+import { getCoverTextColor } from "./cover-contrast.js";
 
 const authScreen = document.querySelector("#authScreen");
 const authForm = document.querySelector("#authForm");
@@ -295,6 +296,7 @@ const renderAppearance = () => {
   activeSettings = settings;
   journalCoverPreview.dataset.style = settings.coverStyle;
   journalCoverPreview.style.setProperty("--cover-color", settings.coverColor);
+  journalCoverPreview.style.setProperty("--cover-text-color", getCoverTextColor(settings.coverColor));
   journalCanvasStage.dataset.paperStyle = settings.paperStyle;
   journalCanvasStage.style.setProperty("--paper-accent", settings.paperAccentColor);
   journalEditor.dataset.writingFont = settings.writingFont;
