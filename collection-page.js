@@ -1,4 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
+import { mountDocumentAssistant } from "./document-assistant.js";
 
 const authScreen = document.querySelector("#authScreen");
 const authForm = document.querySelector("#authForm");
@@ -127,6 +128,7 @@ const initializeSupabase = async () => {
   try {
     const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
     supabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    mountDocumentAssistant(supabaseClient);
     setAuthControlsDisabled(false);
     supabaseClient.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || !session) {

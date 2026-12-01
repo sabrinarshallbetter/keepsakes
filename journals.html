@@ -9,7 +9,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&family=Kalam:wght@300;400;700&family=Lora:wght@400;500;600;700&family=Nunito:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="index.css" />
   </head>
   <body>
@@ -133,6 +133,8 @@
               <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14.5 5-7 7 7 7M8 12h12" /></svg>
               <span>Back to Journals</span>
             </button>
+            <button class="editor-history-button" id="undoJournalAction" type="button" aria-label="Undo last journal action" title="Undo (Control/Command+Z)" disabled>↶ Undo</button>
+            <button class="editor-history-button" id="redoJournalAction" type="button" aria-label="Redo journal action" title="Redo (Control/Command+Shift+Z)" disabled>↷ Redo</button>
             <span class="editor-save-status" id="editorSaveStatus" role="status" aria-live="polite">Draft not saved</span>
             <button class="new-entry-button editor-save-button" id="saveJournal" type="button">Save entry</button>
           </div>
@@ -148,15 +150,50 @@
                 <strong id="journalCoverTitle">Untitled journal</strong>
               </div>
               <div class="journal-cover-controls">
-                <label for="journalCoverStyle">Cover style</label>
-                <select id="journalCoverStyle">
-                  <option value="linen">Soft linen</option>
-                  <option value="gingham">Pink gingham</option>
-                  <option value="botanical">Botanical</option>
-                  <option value="plain">Simple</option>
-                </select>
-                <label for="journalCoverColor">Cover color</label>
-                <input id="journalCoverColor" type="color" value="#c97591" />
+                <div class="journal-appearance-control">
+                  <label for="journalCoverStyle">Cover style</label>
+                  <select id="journalCoverStyle">
+                    <option value="linen">Soft linen</option>
+                    <option value="gingham">Pink gingham</option>
+                    <option value="plain">Simple</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="journalPalettePreset">Color palette</label>
+                  <select id="journalPalettePreset">
+                    <option value="rose">Rose keepsake</option>
+                    <option value="plum">Quiet plum</option>
+                    <option value="botanical">Soft botanical</option>
+                    <option value="lavender">Lavender dusk</option>
+                    <option value="custom">Custom colors</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="journalPaperStyle">Paper style</label>
+                  <select id="journalPaperStyle">
+                    <option value="blank">Blank</option>
+                    <option value="lined">Lined</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="journalWritingFont">Writing font</label>
+                  <select id="journalWritingFont" aria-describedby="journalFontHint">
+                    <option value="lora">Lora · bookish serif</option>
+                    <option value="nunito">Nunito · soft rounded</option>
+                    <option value="kalam">Kalam · handwritten</option>
+                  </select>
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="journalCoverColor">Cover color</label>
+                  <input id="journalCoverColor" type="color" value="#c97591" aria-describedby="journalAppearanceHint" />
+                </div>
+                <div class="journal-appearance-control">
+                  <label for="journalPaperAccentColor">Paper accent</label>
+                  <input id="journalPaperAccentColor" type="color" value="#c97591" aria-describedby="journalAppearanceHint" />
+                </div>
+                <small class="journal-appearance-hint" id="journalFontHint">Changes the journal title and writing blocks.</small>
+                <small class="journal-appearance-hint" id="journalAppearanceHint">Adjust either color to create a custom palette.</small>
               </div>
             </section>
             <label class="sr-only" for="journalTitle">Journal title</label>
@@ -171,6 +208,12 @@
               <button class="hotbar-button" type="button" data-add-block="photo" aria-label="Add photo block"><span aria-hidden="true">▧</span> Photo</button>
               <button class="hotbar-button" type="button" data-add-block="audio" aria-label="Add audio block"><span aria-hidden="true">♫</span> Audio</button>
               <button class="hotbar-button sticky-snap-toggle" id="stickySnapToggle" type="button" aria-pressed="false">Snap: off</button>
+            </div>
+            <div class="journal-page-toolbar" aria-label="Journal pages">
+              <label for="journalPageSelect">PAGE</label>
+              <select id="journalPageSelect" aria-label="Select journal page"></select>
+              <button class="journal-page-action" id="addJournalPage" type="button">+ Add page</button>
+              <button class="journal-page-action journal-page-delete" id="deleteJournalPage" type="button">Delete page</button>
             </div>
             <div class="journal-canvas-stage" id="journalCanvasStage">
               <div class="journal-blocks" id="journalBlocks" aria-label="Journal content blocks"></div>
