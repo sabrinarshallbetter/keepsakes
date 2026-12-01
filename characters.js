@@ -1,5 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
 import { mountDocumentAssistant } from "./document-assistant.js";
+import { characterEditorController } from "./character-editor.js";
 
 const authScreen = document.querySelector("#authScreen");
 const authForm = document.querySelector("#authForm");
@@ -16,8 +17,6 @@ const characterHome = document.querySelector("#characterHome");
 const characterEditor = document.querySelector("#characterEditor");
 const characterGrid = document.querySelector("#characterGrid");
 const characterName = document.querySelector("#characterName");
-const characterDescription = document.querySelector("#characterDescription");
-const characterDate = document.querySelector("#characterDate");
 const characterSaveStatus = document.querySelector("#characterSaveStatus");
 const characterPageFeedback = document.querySelector("#characterPageFeedback");
 const breadcrumbCurrent = document.querySelector("#breadcrumbCurrent");
@@ -28,7 +27,6 @@ const searchInput = document.querySelector("#characterSearch");
 let supabaseClient = null;
 let activeUserId = null;
 let activeCharacterCard = null;
-let activeDraft = { name: "", description: "" };
 
 const configIsReady = SUPABASE_URL.startsWith("https://")
   && !SUPABASE_URL.includes("YOUR-PROJECT")
@@ -59,6 +57,9 @@ const updateCharacterCard = (card, record) => {
   card.dataset.id = record.id;
   card.dataset.name = record.name;
   card.dataset.description = record.description || "";
+  card.dataset.blocks = JSON.stringify(record.blocks || []);
+  card.dataset.settings = JSON.stringify(record.settings || {});
+  card.dataset.createdAt = record.created_at || "";
   card.dataset.searchable = `${record.name} ${record.description || ""}`.toLowerCase();
   card.setAttribute("aria-label", `Open character ${record.name}`);
   card.querySelector(".portrait-initial").textContent = record.name.charAt(0).toUpperCase();
@@ -95,10 +96,8 @@ const resetCharacterView = () => {
   characterGrid.classList.add("is-empty");
   characterPageFeedback.textContent = "";
   searchInput.value = "";
-  characterName.value = "";
-  characterDescription.value = "";
   activeCharacterCard = null;
-  activeDraft = { name: "", description: "" };
+  characterEditorController.reset();
   showCharacterList();
 };
 
@@ -136,7 +135,7 @@ const loadCharacters = async (user) => {
   try {
     const { data, error } = await supabaseClient
       .from("characters")
-      .select("id, name, description, created_at")
+      .select("id, name, description, blocks, settings, created_at")
       .order("created_at", { ascending: false });
     if (activeUserId !== user.id) return;
     if (error) throw error;
@@ -162,47 +161,38 @@ const loadCharacters = async (user) => {
     if (activeUserId !== user.id) return;
     console.error("Could not load characters:", error);
     setSyncState("error", "Could not load");
-    characterPageFeedback.textContent = "Could not load your characters. Check the cloud status and try again.";
+    characterPageFeedback.textContent = "Could not load your characters. Run the updated supabase-schema.sql to add character profile pages and settings, then try again.";
   }
 };
 
 const openCharacterEditor = (card = null) => {
   if (card && card !== activeCharacterCard) {
-    activeDraft = { name: card.dataset.name, description: card.dataset.description };
+    characterEditorController.open({
+      id: card.dataset.id,
+      name: card.dataset.name,
+      description: card.dataset.description,
+      blocks: JSON.parse(card.dataset.blocks || "[]"),
+      settings: JSON.parse(card.dataset.settings || "{}"),
+      created_at: card.dataset.createdAt,
+    });
+  } else if (!card) {
+    characterEditorController.open(null);
   }
   activeCharacterCard = card;
   characterHome.hidden = true;
   characterEditor.hidden = false;
   appShell.classList.add("is-editor-open");
   breadcrumbCurrent.textContent = card ? "Edit character" : "New character";
-  characterName.value = activeDraft.name;
-  characterDescription.value = activeDraft.description;
-  const today = new Date();
-  characterDate.dateTime = today.toISOString().slice(0, 10);
-  characterDate.textContent = today.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
   characterSaveStatus.textContent = card ? "Saved to cloud" : "Draft not saved";
-  characterName.focus();
 };
 
 const createNewCharacter = () => {
   activeCharacterCard = null;
-  activeDraft = { name: "", description: "" };
   openCharacterEditor();
 };
 
 const returnToCharacters = () => {
-  if (!characterEditor.hidden) {
-    activeDraft = { name: characterName.value, description: characterDescription.value };
-  }
   showCharacterList();
-};
-
-const updateDraftStatus = () => {
-  activeDraft = { name: characterName.value, description: characterDescription.value };
-  const changed = activeCharacterCard
-    ? activeDraft.name !== activeCharacterCard.dataset.name || activeDraft.description !== activeCharacterCard.dataset.description
-    : Boolean(activeDraft.name || activeDraft.description);
-  characterSaveStatus.textContent = changed ? "Unsaved changes" : activeCharacterCard ? "Saved to cloud" : "Draft not saved";
 };
 
 sidebarToggle.addEventListener("click", () => {
@@ -214,8 +204,6 @@ sidebarToggle.addEventListener("click", () => {
 document.querySelector("#addCharacter").addEventListener("click", createNewCharacter);
 document.querySelector("#addFirstCharacter").addEventListener("click", createNewCharacter);
 document.querySelector("#backToCharacters").addEventListener("click", returnToCharacters);
-characterName.addEventListener("input", updateDraftStatus);
-characterDescription.addEventListener("input", updateDraftStatus);
 
 searchInput.addEventListener("input", () => {
   const query = searchInput.value.trim().toLowerCase();
@@ -232,29 +220,30 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.querySelector("#saveCharacter").addEventListener("click", async () => {
-  const name = characterName.value.trim();
-  if (!name) {
+  if (!characterName.value.trim()) {
     characterName.reportValidity();
     return;
   }
+  if (!characterEditorController.validate()) return;
+  const payload = characterEditorController.payload();
 
   const saveButton = document.querySelector("#saveCharacter");
   saveButton.disabled = true;
   characterSaveStatus.textContent = "Saving to cloud...";
   setSyncState("syncing", "Saving...");
   try {
-    const record = { name, description: characterDescription.value, user_id: activeUserId };
+    const record = { ...payload, user_id: activeUserId };
     const request = activeCharacterCard
-      ? supabaseClient.from("characters").update(record).eq("id", activeCharacterCard.dataset.id).select("id, name, description, created_at").single()
-      : supabaseClient.from("characters").insert(record).select("id, name, description, created_at").single();
+      ? supabaseClient.from("characters").update(record).eq("id", activeCharacterCard.dataset.id).select("id, name, description, blocks, settings, created_at").single()
+      : supabaseClient.from("characters").insert(record).select("id, name, description, blocks, settings, created_at").single();
     const { data, error } = await request;
     if (error) throw error;
 
     const card = activeCharacterCard || createCharacterCard(data);
     updateCharacterCard(card, data);
     if (activeCharacterCard) characterGrid.prepend(card);
+    characterEditorController.saved(data);
     activeCharacterCard = null;
-    activeDraft = { name: "", description: "" };
     characterSaveStatus.textContent = "Saved to cloud";
     setSyncState("synced", "Connected");
     showCharacterList();
