@@ -1,4 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
+import { mountDocumentAssistant } from "./document-assistant.js";
 
 const authScreen = document.querySelector("#authScreen");
 const authForm = document.querySelector("#authForm");
@@ -24,6 +25,15 @@ const journalCoverPreview = document.querySelector("#journalCoverPreview");
 const journalCoverTitle = document.querySelector("#journalCoverTitle");
 const journalCoverStyle = document.querySelector("#journalCoverStyle");
 const journalCoverColor = document.querySelector("#journalCoverColor");
+const journalPalettePreset = document.querySelector("#journalPalettePreset");
+const journalPaperStyle = document.querySelector("#journalPaperStyle");
+const journalWritingFont = document.querySelector("#journalWritingFont");
+const journalPaperAccentColor = document.querySelector("#journalPaperAccentColor");
+const journalPageSelect = document.querySelector("#journalPageSelect");
+const addJournalPageButton = document.querySelector("#addJournalPage");
+const deleteJournalPageButton = document.querySelector("#deleteJournalPage");
+const undoJournalActionButton = document.querySelector("#undoJournalAction");
+const redoJournalActionButton = document.querySelector("#redoJournalAction");
 const stickySnapToggle = document.querySelector("#stickySnapToggle");
 const editorSaveStatus = document.querySelector("#editorSaveStatus");
 const breadcrumbCurrent = document.querySelector("#breadcrumbCurrent");
@@ -36,7 +46,26 @@ let supabaseClient = null;
 let activeUserId = null;
 let activeJournalRow = null;
 let activeBlocks = [];
-let activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
+let activePages = [crypto.randomUUID()];
+let activePageId = activePages[0];
+let undoStack = [];
+let redoStack = [];
+let lastHistorySnapshot = null;
+const DEFAULT_SETTINGS = Object.freeze({
+  coverStyle: "linen",
+  coverColor: "#c97591",
+  paperStyle: "blank",
+  palette: "rose",
+  paperAccentColor: "#c97591",
+  writingFont: "lora",
+});
+const JOURNAL_PALETTES = Object.freeze({
+  rose: { coverColor: "#c97591", paperAccentColor: "#c97591" },
+  plum: { coverColor: "#59384b", paperAccentColor: "#9b7185" },
+  botanical: { coverColor: "#72866a", paperAccentColor: "#7f9877" },
+  lavender: { coverColor: "#89789d", paperAccentColor: "#9a85b1" },
+});
+let activeSettings = { ...DEFAULT_SETTINGS };
 let stickySnapEnabled = false;
 
 const configIsReady = SUPABASE_URL.startsWith("https://")
@@ -47,13 +76,28 @@ const configIsReady = SUPABASE_URL.startsWith("https://")
 const createBlock = (type, values = {}) => ({ id: crypto.randomUUID(), type, ...values });
 
 const normalizeSettings = (settings) => {
-  const coverStyle = ["linen", "gingham", "botanical", "plain"].includes(settings?.coverStyle)
-    ? settings.coverStyle
+  const saved = settings && typeof settings === "object" ? settings : {};
+  const coverStyle = ["linen", "gingham", "plain"].includes(saved.coverStyle)
+    ? saved.coverStyle
     : "linen";
-  const coverColor = /^#[0-9a-f]{6}$/i.test(settings?.coverColor || "")
-    ? settings.coverColor
+  const coverColor = /^#[0-9a-f]{6}$/i.test(saved.coverColor || "")
+    ? saved.coverColor
     : "#c97591";
-  return { coverStyle, coverColor };
+  const paperStyle = ["blank", "lined", "dotted"].includes(saved.paperStyle)
+    ? saved.paperStyle
+    : "blank";
+  const paperAccentColor = /^#[0-9a-f]{6}$/i.test(saved.paperAccentColor || "")
+    ? saved.paperAccentColor
+    : "#c97591";
+  const writingFont = ["lora", "nunito", "kalam"].includes(saved.writingFont)
+    ? saved.writingFont
+    : "lora";
+  const palette = ["rose", "plum", "botanical", "lavender", "custom"].includes(saved.palette)
+    ? saved.palette
+    : Object.entries(JOURNAL_PALETTES).find(([, colors]) => (
+      colors.coverColor === coverColor && colors.paperAccentColor === paperAccentColor
+    ))?.[0] || "custom";
+  return { coverStyle, coverColor, paperStyle, palette, paperAccentColor, writingFont };
 };
 
 const blocksFromRecord = (record) => {
@@ -63,6 +107,132 @@ const blocksFromRecord = (record) => {
       .map((block) => ({ ...block, id: typeof block.id === "string" ? block.id : crypto.randomUUID() }));
   }
   return record.body ? [createBlock("text", { text: record.body })] : [];
+};
+
+const normalizePages = (pages) => {
+  const validPages = Array.isArray(pages)
+    ? [...new Set(pages.filter((pageId) => typeof pageId === "string" && pageId.trim()))]
+    : [];
+  return validPages.length ? validPages : [crypto.randomUUID()];
+};
+
+const journalContentFromRecord = (record) => {
+  const pages = normalizePages(record.settings?.pages);
+  const pageIds = new Set(pages);
+  const blocks = blocksFromRecord(record).map((block) => ({
+    ...block,
+    pageId: pageIds.has(block.pageId) ? block.pageId : pages[0],
+  }));
+  return { pages, blocks };
+};
+
+const renderPageControls = () => {
+  journalPageSelect.replaceChildren();
+  activePages.forEach((pageId, index) => {
+    const option = document.createElement("option");
+    option.value = pageId;
+    option.textContent = `Page ${index + 1}`;
+    journalPageSelect.append(option);
+  });
+  journalPageSelect.value = activePageId;
+  deleteJournalPageButton.disabled = activePages.length <= 1;
+};
+
+const blocksInPageOrder = () => activePages.flatMap((pageId) => (
+  activeBlocks.filter((block) => block.pageId === pageId)
+));
+
+const blocksOnCurrentPage = () => activeBlocks.filter((block) => block.pageId === activePageId);
+
+const currentPageIndex = () => activePages.indexOf(activePageId);
+
+const editorStateSnapshot = () => JSON.stringify({
+  title: journalTitle.value,
+  blocks: activeBlocks,
+  pages: activePages,
+  pageId: activePageId,
+  settings: activeSettings,
+});
+
+const updateHistoryControls = () => {
+  undoJournalActionButton.disabled = undoStack.length === 0;
+  redoJournalActionButton.disabled = redoStack.length === 0;
+};
+
+const resetHistory = () => {
+  undoStack = [];
+  redoStack = [];
+  lastHistorySnapshot = editorStateSnapshot();
+  updateHistoryControls();
+};
+
+const recordHistoryChange = () => {
+  const currentSnapshot = editorStateSnapshot();
+  if (lastHistorySnapshot === null) {
+    lastHistorySnapshot = currentSnapshot;
+    return;
+  }
+  if (currentSnapshot === lastHistorySnapshot) return;
+  undoStack.push(lastHistorySnapshot);
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack = [];
+  lastHistorySnapshot = currentSnapshot;
+  updateHistoryControls();
+};
+
+const restoreEditorSnapshot = (snapshot) => {
+  const focusedElement = document.activeElement;
+  const focusId = focusedElement?.id;
+  const focusedBlock = focusedElement?.closest?.(".journal-block");
+  const focusBlockId = focusedBlock?.dataset.blockId;
+  const focusClass = typeof focusedElement?.className === "string" ? focusedElement.className : "";
+  const focusLabel = focusedElement?.getAttribute?.("aria-label");
+  const selectionStart = typeof focusedElement?.selectionStart === "number" ? focusedElement.selectionStart : null;
+  const selectionEnd = typeof focusedElement?.selectionEnd === "number" ? focusedElement.selectionEnd : null;
+  const state = JSON.parse(snapshot);
+  journalTitle.value = state.title;
+  activeBlocks = state.blocks;
+  activePages = normalizePages(state.pages);
+  activePageId = activePages.includes(state.pageId) ? state.pageId : activePages[0];
+  activeSettings = normalizeSettings(state.settings);
+  renderAppearance();
+  renderBlocks();
+
+  let target = focusId ? document.getElementById(focusId) : null;
+  if (!target && focusBlockId) {
+    const blockElement = [...journalCanvasStage.querySelectorAll("[data-block-id]")]
+      .find((element) => element.dataset.blockId === focusBlockId);
+    target = [...(blockElement?.querySelectorAll("input, textarea, select, button") || [])]
+      .find((element) => element.className === focusClass && element.getAttribute("aria-label") === focusLabel);
+  }
+  target?.focus();
+  if (selectionStart !== null && selectionEnd !== null && typeof target?.setSelectionRange === "function") {
+    target.setSelectionRange(
+      Math.min(selectionStart, target.value.length),
+      Math.min(selectionEnd, target.value.length),
+    );
+  }
+};
+
+const undoJournalAction = () => {
+  if (!undoStack.length) return;
+  redoStack.push(editorStateSnapshot());
+  const previous = undoStack.pop();
+  restoreEditorSnapshot(previous);
+  lastHistorySnapshot = editorStateSnapshot();
+  updateDraftStatus(false);
+  updateHistoryControls();
+};
+
+const redoJournalAction = () => {
+  if (!redoStack.length) return;
+  undoStack.push(editorStateSnapshot());
+  if (undoStack.length > 100) undoStack.shift();
+  const next = redoStack.pop();
+  restoreEditorSnapshot(next);
+  lastHistorySnapshot = editorStateSnapshot();
+  updateDraftStatus(false);
+  updateHistoryControls();
 };
 
 const bodyFromBlocks = (blocks) => blocks.map((block) => {
@@ -94,12 +264,13 @@ const setAuthBusy = (busy) => {
 };
 
 const updateJournalRow = (row, record) => {
-  const blocks = blocksFromRecord(record);
+  const { pages, blocks } = journalContentFromRecord(record);
   const searchableText = bodyFromBlocks(blocks) || record.body || "";
   row.dataset.id = record.id;
   row.dataset.title = record.title;
   row.dataset.body = record.body || searchableText;
   row.dataset.blocks = JSON.stringify(blocks);
+  row.dataset.pages = JSON.stringify(pages);
   row.dataset.settings = JSON.stringify(normalizeSettings(record.settings));
   row.dataset.createdAt = record.created_at;
   row.dataset.searchable = `${record.title} ${searchableText}`.toLowerCase();
@@ -119,26 +290,36 @@ const showJournalList = () => {
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-const renderCover = () => {
+const renderAppearance = () => {
   const settings = normalizeSettings(activeSettings);
   activeSettings = settings;
   journalCoverPreview.dataset.style = settings.coverStyle;
   journalCoverPreview.style.setProperty("--cover-color", settings.coverColor);
+  journalCanvasStage.dataset.paperStyle = settings.paperStyle;
+  journalCanvasStage.style.setProperty("--paper-accent", settings.paperAccentColor);
+  journalEditor.dataset.writingFont = settings.writingFont;
   journalCoverStyle.value = settings.coverStyle;
   journalCoverColor.value = settings.coverColor;
+  journalPalettePreset.value = settings.palette;
+  journalPaperStyle.value = settings.paperStyle;
+  journalWritingFont.value = settings.writingFont;
+  journalPaperAccentColor.value = settings.paperAccentColor;
   journalCoverTitle.textContent = journalTitle.value.trim() || "Untitled journal";
 };
 
 const renderBlocks = () => {
+  renderPageControls();
   journalBlocks.replaceChildren();
   journalStickyCanvas.replaceChildren();
-  journalBlocksEmpty.hidden = activeBlocks.length > 0;
+  const pageBlocks = blocksOnCurrentPage();
+  journalBlocksEmpty.hidden = pageBlocks.length > 0;
 
-  activeBlocks.forEach((block, index) => {
+  pageBlocks.forEach((block, index) => {
     const section = document.createElement("section");
     const isSticky = block.type === "sticky";
     section.className = isSticky ? "journal-block journal-floating-sticky" : "journal-block";
     section.dataset.blockId = block.id;
+    section.dataset.type = block.type;
     if (isSticky) {
       section.tabIndex = 0;
       section.setAttribute("role", "group");
@@ -174,13 +355,13 @@ const renderBlocks = () => {
     };
     if (isSticky) {
       addAction("Bring note forward", "↟", () => {
-        const layers = activeBlocks.filter((item) => item.type === "sticky").map((item) => Number(item.layer) || 0);
+        const layers = pageBlocks.filter((item) => item.type === "sticky").map((item) => Number(item.layer) || 0);
         block.layer = Math.max(0, ...layers) + 1;
         renderBlocks();
         updateDraftStatus();
       });
       addAction("Send note backward", "↡", () => {
-        const layers = activeBlocks.filter((item) => item.type === "sticky").map((item) => Number(item.layer) || 0);
+        const layers = pageBlocks.filter((item) => item.type === "sticky").map((item) => Number(item.layer) || 0);
         block.layer = Math.min(0, ...layers) - 1;
         renderBlocks();
         updateDraftStatus();
@@ -193,7 +374,7 @@ const renderBlocks = () => {
       });
     } else {
       addAction("Move block up", "↑", () => moveBlock(index, -1), index === 0);
-      addAction("Move block down", "↓", () => moveBlock(index, 1), index === activeBlocks.length - 1);
+      addAction("Move block down", "↓", () => moveBlock(index, 1), index === pageBlocks.length - 1);
     }
     addAction("Duplicate block", "⧉", () => duplicateBlock(index));
     addAction("Remove block", "×", () => removeBlock(index));
@@ -420,22 +601,23 @@ const getSafeExternalUrl = (value) => {
 };
 
 const addBlock = (type) => {
+  const pageBlocks = blocksOnCurrentPage();
   const defaults = {
     text: { text: "" },
     heading: { text: "" },
     sticky: {
       text: "",
       color: "yellow",
-      x: 0.62 + (activeBlocks.filter((block) => block.type === "sticky").length % 3) * 0.06,
-      y: 0.12 + (activeBlocks.filter((block) => block.type === "sticky").length % 3) * 0.07,
-      layer: activeBlocks.filter((block) => block.type === "sticky").length,
+      x: 0.62 + (pageBlocks.filter((block) => block.type === "sticky").length % 3) * 0.06,
+      y: 0.12 + (pageBlocks.filter((block) => block.type === "sticky").length % 3) * 0.07,
+      layer: pageBlocks.filter((block) => block.type === "sticky").length,
     },
     link: { label: "", url: "" },
     photo: { caption: "" },
     audio: { caption: "" },
   };
   if (!defaults[type]) return;
-  const block = createBlock(type, defaults[type]);
+  const block = createBlock(type, { ...defaults[type], pageId: activePageId });
   activeBlocks.push(block);
   renderBlocks();
   updateDraftStatus();
@@ -443,29 +625,58 @@ const addBlock = (type) => {
 };
 
 const moveBlock = (index, direction) => {
+  const pageBlocks = blocksOnCurrentPage();
   const target = index + direction;
-  if (target < 0 || target >= activeBlocks.length) return;
-  [activeBlocks[index], activeBlocks[target]] = [activeBlocks[target], activeBlocks[index]];
+  if (target < 0 || target >= pageBlocks.length) return;
+  const sourceIndex = activeBlocks.indexOf(pageBlocks[index]);
+  const targetIndex = activeBlocks.indexOf(pageBlocks[target]);
+  [activeBlocks[sourceIndex], activeBlocks[targetIndex]] = [activeBlocks[targetIndex], activeBlocks[sourceIndex]];
   renderBlocks();
   updateDraftStatus();
 };
 
 const duplicateBlock = (index) => {
-  const duplicate = { ...activeBlocks[index], id: crypto.randomUUID() };
+  const pageBlocks = blocksOnCurrentPage();
+  const sourceBlock = pageBlocks[index];
+  if (!sourceBlock) return;
+  const duplicate = { ...sourceBlock, id: crypto.randomUUID() };
   if (duplicate.type === "sticky") {
     duplicate.x = clamp((Number(duplicate.x) || 0.62) + 0.04, 0, 1);
     duplicate.y = clamp((Number(duplicate.y) || 0.12) + 0.04, 0, 1);
-    const layers = activeBlocks.filter((block) => block.type === "sticky").map((block) => Number(block.layer) || 0);
+    const layers = pageBlocks.filter((block) => block.type === "sticky").map((block) => Number(block.layer) || 0);
     duplicate.layer = Math.max(0, ...layers) + 1;
   }
-  activeBlocks.splice(index + 1, 0, duplicate);
+  activeBlocks.splice(activeBlocks.indexOf(sourceBlock) + 1, 0, duplicate);
   renderBlocks();
   updateDraftStatus();
   journalCanvasStage.querySelector(`[data-block-id="${duplicate.id}"] input, [data-block-id="${duplicate.id}"] textarea`)?.focus();
 };
 
 const removeBlock = (index) => {
-  activeBlocks.splice(index, 1);
+  const block = blocksOnCurrentPage()[index];
+  if (!block) return;
+  activeBlocks.splice(activeBlocks.indexOf(block), 1);
+  renderBlocks();
+  updateDraftStatus();
+};
+
+const addJournalPage = () => {
+  activePageId = crypto.randomUUID();
+  activePages.push(activePageId);
+  renderBlocks();
+  updateDraftStatus();
+};
+
+const deleteCurrentJournalPage = () => {
+  if (activePages.length <= 1) return;
+  const pageIndex = currentPageIndex();
+  const pageBlocks = blocksOnCurrentPage();
+  if (pageBlocks.length && !window.confirm(`Delete Page ${pageIndex + 1} and its ${pageBlocks.length} content block${pageBlocks.length === 1 ? "" : "s"}?`)) {
+    return;
+  }
+  activeBlocks = activeBlocks.filter((block) => block.pageId !== activePageId);
+  activePages.splice(pageIndex, 1);
+  activePageId = activePages[Math.min(pageIndex, activePages.length - 1)];
   renderBlocks();
   updateDraftStatus();
 };
@@ -473,6 +684,11 @@ const removeBlock = (index) => {
 const validateBlocks = () => {
   for (const [index, block] of activeBlocks.entries()) {
     if (block.type !== "link") continue;
+    if (block.pageId !== activePageId) {
+      activePageId = block.pageId;
+      renderBlocks();
+      lastHistorySnapshot = editorStateSnapshot();
+    }
     const url = getSafeExternalUrl(block.url);
     if (!block.label?.trim()) {
       const labelInput = journalBlocks.querySelectorAll(`[data-block-id="${block.id}"] input`)[0];
@@ -508,9 +724,12 @@ const resetJournalView = () => {
   searchInput.value = "";
   journalTitle.value = "";
   activeBlocks = [];
-  activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
-  renderCover();
+  activePages = [crypto.randomUUID()];
+  activePageId = activePages[0];
+  activeSettings = { ...DEFAULT_SETTINGS };
+  renderAppearance();
   renderBlocks();
+  resetHistory();
   activeJournalRow = null;
   showJournalList();
 };
@@ -593,10 +812,14 @@ const loadJournals = async (user) => {
 
 const openJournalEditor = (row = null) => {
   if (row && row !== activeJournalRow) {
-    activeBlocks = blocksFromRecord({
+    const content = journalContentFromRecord({
       body: row.dataset.body,
       blocks: JSON.parse(row.dataset.blocks || "[]"),
+      settings: { pages: JSON.parse(row.dataset.pages || "[]") },
     });
+    activeBlocks = content.blocks;
+    activePages = content.pages;
+    activePageId = activePages[0];
     activeSettings = normalizeSettings(JSON.parse(row.dataset.settings || "{}"));
   }
   activeJournalRow = row;
@@ -608,8 +831,9 @@ const openJournalEditor = (row = null) => {
   const date = row?.dataset.createdAt ? new Date(row.dataset.createdAt) : new Date();
   journalDate.dateTime = date.toISOString().slice(0, 10);
   journalDate.textContent = date.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-  renderCover();
+  renderAppearance();
   renderBlocks();
+  resetHistory();
   editorSaveStatus.textContent = row ? "Saved to cloud" : "Draft not saved";
   journalTitle.focus();
 };
@@ -617,7 +841,9 @@ const openJournalEditor = (row = null) => {
 const createNewEntry = () => {
   activeJournalRow = null;
   activeBlocks = [];
-  activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
+  activePages = [crypto.randomUUID()];
+  activePageId = activePages[0];
+  activeSettings = { ...DEFAULT_SETTINGS };
   journalTitle.value = "";
   openJournalEditor();
 };
@@ -626,13 +852,20 @@ const returnToJournals = () => {
   showJournalList();
 };
 
-const updateDraftStatus = () => {
+const updateDraftStatus = (trackHistory = true) => {
   const changed = activeJournalRow
     ? journalTitle.value.trim() !== activeJournalRow.dataset.title
       || JSON.stringify(activeBlocks) !== activeJournalRow.dataset.blocks
+      || JSON.stringify(activePages) !== activeJournalRow.dataset.pages
       || JSON.stringify(activeSettings) !== activeJournalRow.dataset.settings
-    : Boolean(journalTitle.value.trim() || activeBlocks.length);
+    : Boolean(
+      journalTitle.value.trim()
+      || activeBlocks.length
+      || activePages.length > 1
+      || JSON.stringify(activeSettings) !== JSON.stringify(DEFAULT_SETTINGS),
+    );
   editorSaveStatus.textContent = changed ? "Unsaved changes" : activeJournalRow ? "Saved to cloud" : "Draft not saved";
+  if (trackHistory) recordHistoryChange();
 };
 
 sidebarToggle.addEventListener("click", () => {
@@ -644,19 +877,56 @@ sidebarToggle.addEventListener("click", () => {
 document.querySelector("#startNewJournal").addEventListener("click", createNewEntry);
 document.querySelector("#writeFirstEntry").addEventListener("click", createNewEntry);
 document.querySelector("#backToJournals").addEventListener("click", returnToJournals);
+document.querySelector("#undoJournalAction").addEventListener("click", undoJournalAction);
+document.querySelector("#redoJournalAction").addEventListener("click", redoJournalAction);
+addJournalPageButton.addEventListener("click", addJournalPage);
+deleteJournalPageButton.addEventListener("click", deleteCurrentJournalPage);
+journalPageSelect.addEventListener("change", () => {
+  if (!activePages.includes(journalPageSelect.value)) return;
+  activePageId = journalPageSelect.value;
+  renderBlocks();
+  lastHistorySnapshot = editorStateSnapshot();
+});
 document.querySelectorAll("[data-add-block]").forEach((button) => {
   button.addEventListener("click", () => addBlock(button.dataset.addBlock));
 });
 journalTitle.addEventListener("input", updateDraftStatus);
-journalTitle.addEventListener("input", renderCover);
+journalTitle.addEventListener("input", renderAppearance);
 journalCoverStyle.addEventListener("change", () => {
   activeSettings.coverStyle = journalCoverStyle.value;
-  renderCover();
+  renderAppearance();
   updateDraftStatus();
 });
 journalCoverColor.addEventListener("input", () => {
   activeSettings.coverColor = journalCoverColor.value;
-  renderCover();
+  activeSettings.palette = "custom";
+  renderAppearance();
+  updateDraftStatus();
+});
+journalPalettePreset.addEventListener("change", () => {
+  const palette = journalPalettePreset.value;
+  activeSettings.palette = palette;
+  if (JOURNAL_PALETTES[palette]) {
+    activeSettings.coverColor = JOURNAL_PALETTES[palette].coverColor;
+    activeSettings.paperAccentColor = JOURNAL_PALETTES[palette].paperAccentColor;
+  }
+  renderAppearance();
+  updateDraftStatus();
+});
+journalPaperStyle.addEventListener("change", () => {
+  activeSettings.paperStyle = journalPaperStyle.value;
+  renderAppearance();
+  updateDraftStatus();
+});
+journalWritingFont.addEventListener("change", () => {
+  activeSettings.writingFont = journalWritingFont.value;
+  renderAppearance();
+  updateDraftStatus();
+});
+journalPaperAccentColor.addEventListener("input", () => {
+  activeSettings.paperAccentColor = journalPaperAccentColor.value;
+  activeSettings.palette = "custom";
+  renderAppearance();
   updateDraftStatus();
 });
 stickySnapToggle.addEventListener("click", () => {
@@ -673,6 +943,20 @@ searchInput.addEventListener("input", () => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (!journalEditor.hidden && !event.isComposing && (event.ctrlKey || event.metaKey)) {
+    const key = event.key.toLowerCase();
+    if (key === "z") {
+      event.preventDefault();
+      if (event.shiftKey) redoJournalAction();
+      else undoJournalAction();
+      return;
+    }
+    if (key === "y") {
+      event.preventDefault();
+      redoJournalAction();
+      return;
+    }
+  }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && journalEditor.hidden) {
     event.preventDefault();
     searchInput.focus();
@@ -692,9 +976,9 @@ document.querySelector("#saveJournal").addEventListener("click", async () => {
   editorSaveStatus.textContent = "Saving to cloud...";
   setSyncState("syncing", "Saving...");
   try {
-    const blocks = activeBlocks.map((block) => ({ ...block }));
+    const blocks = blocksInPageOrder().map((block) => ({ ...block }));
     const body = bodyFromBlocks(blocks);
-    const settings = normalizeSettings(activeSettings);
+    const settings = { ...normalizeSettings(activeSettings), pages: [...activePages] };
     const record = { title, body, blocks, settings, user_id: activeUserId };
     const request = activeJournalRow
       ? supabaseClient.from("journals").update(record).eq("id", activeJournalRow.dataset.id).select("id, title, body, blocks, settings, created_at").single()
@@ -714,7 +998,10 @@ document.querySelector("#saveJournal").addEventListener("click", async () => {
     journalList.prepend(row);
     activeJournalRow = null;
     activeBlocks = [];
-    activeSettings = { coverStyle: "linen", coverColor: "#c97591" };
+    activePages = [crypto.randomUUID()];
+    activePageId = activePages[0];
+    activeSettings = { ...DEFAULT_SETTINGS };
+    resetHistory();
     editorSaveStatus.textContent = "Saved to cloud";
     setSyncState("synced", "Connected");
     showJournalList();
@@ -791,6 +1078,7 @@ const initializeSupabase = async () => {
   try {
     const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
     supabaseClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    mountDocumentAssistant(supabaseClient);
     supabaseClient.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
         clearAuthentication();

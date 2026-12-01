@@ -8,12 +8,14 @@ The Journals sidebar item opens [`journals.html`](./journals.html), a dedicated 
 
 The Characters sidebar item opens [`characters.html`](./characters.html), a dedicated character collection and editor. Home character cards and the add-character shortcut open the corresponding character on that page.
 
-The Tags and Trash sidebar items open [`tags.html`](./tags.html) and [`trash.html`](./trash.html). These are authenticated placeholder pages for now; tag assignment and deletion/recovery are not implemented or stored in Supabase yet.
+The Tags and Trash sidebar items open [`tags.html`](./tags.html) and [`trash.html`](./trash.html). Tag assignment for characters and journals and deletion/recovery are not implemented yet.
 
-The journal editor supports ordered text, heading, sticky-note, external-link, photo-placeholder, and audio-placeholder blocks. Journal `body` remains a searchable plain-text summary while structured blocks and per-journal cover settings are stored in JSONB columns. Photo and MP3 uploads/playback are planned for a later update.
+The journal editor supports multiple pages with ordered text, heading, sticky-note, external-link, photo-placeholder, and audio-placeholder blocks. Pages and appearance settings are saved per journal in the existing `settings` JSONB column, while `body` remains a searchable plain-text summary. Users can add pages and delete them (a populated page requires confirmation, and every journal retains at least one page). Undo/redo is available through the editor controls and Control/Command+Z shortcuts. Paper styles include blank, lined, and dotted; users can choose palette presets, custom cover and paper-accent colors, and Lora, Nunito, or Kalam for journal writing. Photo and MP3 uploads/playback are planned for a later update.
+
+The Keepsakes writing assistant is available from every signed-in workspace page. It can use only characters and journals you select, plus `.txt` or `.md` files you attach in the current browser session. It can draft a character profile or a journal entry, asking which type you want when that is unclear.
 
 1. Create a Supabase project.
-2. In the Supabase SQL Editor, run [`supabase-schema.sql`](./supabase-schema.sql). If you already ran an earlier version, run the updated script again to add journal blocks and settings and migrate existing journal text into a text block.
+2. In the Supabase SQL Editor, run [`supabase-schema.sql`](./supabase-schema.sql). If you already ran an earlier version, run the updated script again to add journal fields and assistant rate-limit support. It no longer creates the legacy starter-template catalog; existing legacy tables are left untouched and are not used by the writing assistant.
 3. Copy the project URL and the project's **publishable key** (or legacy `anon` key) from the Supabase API settings into [`supabase-config.js`](./supabase-config.js).
    - These values are intended to be used in a browser. Never put a `service_role` or secret key in this app.
 4. In Supabase Auth settings, enable email/password sign-in. If email confirmation is enabled, configure the site URL and redirect URLs for your local and deployed addresses.
@@ -21,3 +23,15 @@ The journal editor supports ordered text, heading, sticky-note, external-link, p
 6. Create an account on the Keepsakes sign-in screen. After confirming your email if required, sign in; saved characters and journals will sync to the project.
 
 The Supabase JavaScript client is loaded from jsDelivr, so the app needs an internet connection. If setup is incomplete or a sync fails, the sign-in or cloud-status area reports that state. Data is not stored locally as a fallback.
+
+## Writing assistant setup
+
+The assistant uses the OpenAI API through a Supabase Edge Function; a ChatGPT Plus subscription does not include API usage. OpenAI API usage may be billed separately. Selected private records, attached file contents, and chat messages are sent to OpenAI for the request. Keepsakes does not save attached files or chat history. Review and edit every draft; the assistant only creates a character or journal after you select the matching Create button.
+
+1. Add an OpenAI API key as the Supabase Function secret named `OPENAI_API_KEY` in the Supabase Dashboard. Never put this key in [`supabase-config.js`](./supabase-config.js) or other browser files.
+2. Install and link the [Supabase CLI](https://supabase.com/docs/guides/cli) to your project if you have not already, then deploy from this folder with `supabase functions deploy draft-keepsakes-document`. Keep JWT verification enabled.
+3. The Edge Function uses Supabase's server-side `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` environment values. It verifies the signed-in user and reads only the selected character and journal IDs belonging to that user. Do not copy the service-role key into the website.
+4. Reload Keepsakes and open **Writing helper**. Attach `.txt` and `.md` files only (up to 3 files, 16,000 characters each); file content stays in the browser until you send a message. The assistant does not upload files to Supabase Storage. Each request sends attached content, selected record content, and the session's chat messages to OpenAI.
+5. If you previously deployed the old `suggest-template-sorting` function, you can remove it with `supabase functions delete suggest-template-sorting` after the new function is deployed.
+
+The assistant limits each signed-in account to 10 requests per minute. The Edge Function returns a validated draft but never writes it. The signed-in browser client saves only the character or journal you review and explicitly create, using the existing row-level security policies.
