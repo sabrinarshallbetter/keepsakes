@@ -27,6 +27,14 @@ const showAuthMessage = (message, isError = false) => {
   authFeedback.dataset.error = String(isError);
 };
 
+authForm.addEventListener("invalid", () => {
+  if (!authEmail.validity.valid) {
+    showAuthMessage(authEmail.validity.valueMissing ? "Enter your email address." : "Enter a valid email address.", true);
+  } else if (!authPassword.validity.valid) {
+    showAuthMessage("Enter your password.", true);
+  }
+}, true);
+
 const setAuthControlsDisabled = (disabled) => {
   authForm.querySelectorAll("input, button").forEach((control) => { control.disabled = disabled; });
 };
@@ -85,7 +93,11 @@ authForm.addEventListener("submit", async (event) => {
 });
 
 signUpButton.addEventListener("click", async () => {
-  if (!supabaseClient || !authForm.reportValidity()) return;
+  if (!authForm.reportValidity() || !supabaseClient) return;
+  if (authPassword.value.length < 8) {
+    showAuthMessage("Your password must be at least 8 characters to create an account.", true);
+    return;
+  }
   setAuthBusy(true);
   showAuthMessage("Creating your account...");
   try {

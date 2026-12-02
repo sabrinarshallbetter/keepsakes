@@ -29,7 +29,7 @@
           <label for="authEmail">Email address</label>
           <input id="authEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
           <label for="authPassword">Password</label>
-          <input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required />
+          <input id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
           <p class="auth-feedback" id="authFeedback" role="status" aria-live="polite"></p>
           <div class="auth-actions">
             <button class="auth-submit" id="signInButton" type="submit">Sign in</button>
@@ -275,6 +275,14 @@
         authFeedback.textContent = message;
         authFeedback.dataset.error = String(isError);
       };
+
+      authForm.addEventListener("invalid", () => {
+        if (!authEmail.validity.valid) {
+          showAuthMessage(authEmail.validity.valueMissing ? "Enter your email address." : "Enter a valid email address.", true);
+        } else if (!authPassword.validity.valid) {
+          showAuthMessage("Enter your password.", true);
+        }
+      }, true);
 
       const resetWorkspace = () => {
         document.querySelectorAll(".character-card, .journal-row").forEach((item) => item.remove());
@@ -682,7 +690,11 @@
       });
 
       signUpButton.addEventListener("click", async () => {
-        if (!supabaseClient || !authForm.reportValidity()) return;
+        if (!authForm.reportValidity() || !supabaseClient) return;
+        if (authPassword.value.length < 8) {
+          showAuthMessage("Your password must be at least 8 characters to create an account.", true);
+          return;
+        }
         setAuthBusy(true);
         showAuthMessage("Creating your account...");
         try {
