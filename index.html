@@ -1,4 +1,4 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -37,6 +37,18 @@
           </div>
         </form>
         <p class="auth-footnote">Your notes are private to your account.</p>
+        <button class="auth-privacy-trigger" id="authPrivacyTrigger" type="button" aria-haspopup="dialog" aria-controls="authPrivacyDialog">Privacy Details</button>
+        <dialog class="auth-ai-privacy-dialog" id="authPrivacyDialog" aria-labelledby="authPrivacyTitle">
+          <div class="auth-ai-privacy-content">
+            <button class="auth-ai-privacy-close" type="button" data-close aria-label="Close privacy details">×</button>
+            <p class="eyebrow section-eyebrow">AI HELPER PRIVACY</p>
+            <h2 id="authPrivacyTitle">How your notes are used</h2>
+            <p>When you send a message, only the characters and journals you select, any .txt or .md files you attach, and your chat messages are sent to OpenAI for that request.</p>
+            <p>Keepsakes does not save attached files or chat history. The helper will not save a character or journal unless you review the draft and choose Create.</p>
+            <p>OpenAI API usage may be billed separately from a ChatGPT subscription.</p>
+            <button class="auth-ai-privacy-done" type="button" data-close>Got it</button>
+          </div>
+        </dialog>
       </div>
     </section>
 
@@ -105,10 +117,16 @@
               <span class="sync-copy"><strong>Cloud storage</strong><small>Not connected</small></span>
               <span class="sync-indicator" aria-hidden="true"></span>
             </div>
-            <button class="new-entry-button" id="startNewJournal" type="button">
-              <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg>
-              <span>New entry</span>
-            </button>
+            <details class="create-menu">
+              <summary class="new-entry-button" aria-label="Create a character or journal">
+                <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg>
+                <span>Create new</span>
+              </summary>
+              <div class="create-menu-options">
+                <a class="create-menu-option" href="journals.html?new=1">New journal</a>
+                <a class="create-menu-option" href="characters.html?new=1">New character</a>
+              </div>
+            </details>
           </div>
         </header>
 
@@ -126,7 +144,6 @@
               <div class="section-kicker"><span class="kicker-icon">✦</span> YOUR CREATIVE SPACE</div>
               <h2 id="continue-title">Every world begins<br />with a little wonder.</h2>
               <p class="continue-excerpt">Gather your characters, stories, and small details in one cozy place that's yours.</p>
-              <button class="text-action" type="button" id="startFirstEntry">Start your first journal <span aria-hidden="true">↗</span></button>
             </div>
             <div class="continue-art" aria-hidden="true">
               <div class="art-window">
@@ -156,10 +173,6 @@
                 <span class="empty-state-icon" aria-hidden="true">✦</span>
                 <div><h3>No characters yet</h3><p>Bring someone new into your world when you're ready.</p></div>
               </div>
-              <button class="add-character-card" type="button" id="addCharacter">
-                <span class="add-character-icon"><svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg></span>
-                <span><strong>Add a character</strong><small>Name and a few notes</small></span>
-              </button>
             </div>
           </section>
 
@@ -172,7 +185,6 @@
                   <span class="journal-empty-icon" aria-hidden="true">✿</span>
                   <p>No journal entries yet</p>
                   <small>Your notes and worldbuilding ideas will find a home here.</small>
-                  <button class="text-action" type="button" id="writeFirstEntry">Write your first entry <span aria-hidden="true">↗</span></button>
                 </div>
               </div>
           </section>
@@ -218,6 +230,7 @@
       </main>
     </div>
 
+    <script type="module" src="auth-privacy.js"></script>
     <script type="module">
       import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
       import { mountDocumentAssistant } from "./document-assistant.js";
@@ -296,9 +309,8 @@
         const journalEmpty = document.createElement("div");
         journalEmpty.className = "journal-empty-state";
         journalEmpty.id = "journalEmptyState";
-        journalEmpty.innerHTML = '<span class="journal-empty-icon" aria-hidden="true">✿</span><p>No journal entries yet</p><small>Your notes and worldbuilding ideas will find a home here.</small><button class="text-action" type="button" id="writeFirstEntry">Write your first entry <span aria-hidden="true">↗</span></button>';
+        journalEmpty.innerHTML = '<span class="journal-empty-icon" aria-hidden="true">✿</span><p>No journal entries yet</p><small>Your notes and worldbuilding ideas will find a home here.</small>';
         journalList.append(journalEmpty);
-        journalEmpty.querySelector("#writeFirstEntry").addEventListener("click", () => goToJournals(true));
         activeDraft = { title: "", body: "" };
         activeJournalRow = null;
         activeCharacterDraft = { name: "", description: "" };
@@ -337,8 +349,8 @@
 
         try {
           const [charactersResult, journalsResult] = await Promise.all([
-            supabaseClient.from("characters").select("id, name, description, created_at").order("created_at", { ascending: false }),
-            supabaseClient.from("journals").select("id, title, body, created_at").order("created_at", { ascending: false }),
+            supabaseClient.from("characters").select("id, name, description, created_at").is("deleted_at", null).order("created_at", { ascending: false }),
+            supabaseClient.from("journals").select("id, title, body, created_at").is("deleted_at", null).order("created_at", { ascending: false }),
           ]);
           if (activeUserId !== user.id) return;
           if (charactersResult.error || journalsResult.error) {
@@ -351,7 +363,8 @@
         } catch (error) {
           if (activeUserId !== user.id) return;
           console.error("Could not load Keepsakes data:", error);
-          setSyncState("error", "Could not load");
+          const trashSchemaMissing = error?.code === "42703" && error.message?.includes("deleted_at");
+          setSyncState("error", trashSchemaMissing ? "Trash schema update needed" : "Could not load");
         }
       };
 
@@ -431,23 +444,12 @@
         breadcrumbCurrent.textContent = "Home";
       };
 
-      const goToJournals = (createNew = false) => {
-        window.location.href = createNew ? "journals.html?new=1" : "journals.html";
-      };
-
-      document.querySelector("#startNewJournal").addEventListener("click", () => goToJournals(true));
-      document.querySelector("#startFirstEntry").addEventListener("click", () => goToJournals(true));
-      document.querySelector("#writeFirstEntry").addEventListener("click", () => goToJournals(true));
       document.querySelector("#backToHome").addEventListener("click", returnHome);
       document.querySelector("#backFromCharacter").addEventListener("click", returnHome);
       document.querySelector("#homeNavLink").addEventListener("click", (event) => {
         event.preventDefault();
         returnHome();
       });
-      document.querySelector("#addCharacter").addEventListener("click", () => {
-        window.location.href = "characters.html?new=1";
-      });
-
       const updateDraftStatus = () => {
         activeDraft = { title: journalTitle.value, body: journalBody.value };
         editorSaveStatus.textContent = activeJournalRow
@@ -538,7 +540,7 @@
         card.querySelector(".character-info p").textContent = record.description?.trim() || "new to your world";
         card.setAttribute("aria-label", `Open character ${record.name}`);
         connectCharacterCard(card);
-        document.querySelector(".add-character-card").before(card);
+        characterGrid.append(card);
       };
 
       document.querySelector("#saveJournal").addEventListener("click", async () => {
@@ -631,7 +633,7 @@
           card.querySelector(".portrait-initial").textContent = data.name.charAt(0).toUpperCase();
           card.querySelector(".character-info h3").textContent = data.name;
           card.querySelector(".character-info p").textContent = data.description?.trim() || "new to your world";
-          document.querySelector(".add-character-card").before(card);
+          characterGrid.append(card);
 
           activeCharacterDraft = { name: "", description: "" };
           activeCharacterCard = null;

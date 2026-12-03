@@ -43,7 +43,6 @@ let activeBlocks = [];
 let activePages = [crypto.randomUUID()];
 let activePageId = activePages[0];
 let activeSettings = { ...DEFAULT_SETTINGS };
-let savedPayload = null;
 let undoStack = [];
 let redoStack = [];
 let lastHistorySnapshot = null;
@@ -181,19 +180,7 @@ const renderPageControls = () => {
 };
 
 const updateDraftStatus = (trackHistory = true) => {
-  const payload = getPayload();
-  const changed = savedPayload
-    ? payload.name !== savedPayload.name
-      || payload.description !== savedPayload.description
-      || JSON.stringify(payload.blocks) !== JSON.stringify(savedPayload.blocks)
-      || JSON.stringify(payload.settings) !== JSON.stringify(savedPayload.settings)
-    : Boolean(
-      payload.name
-      || payload.description
-      || activePages.length > 1
-      || JSON.stringify(payload.settings) !== JSON.stringify({ ...DEFAULT_SETTINGS, pages: activePages }),
-    );
-  characterSaveStatus.textContent = changed ? "Unsaved changes" : savedPayload ? "Saved to cloud" : "Draft not saved";
+  characterSaveStatus.textContent = "";
   if (trackHistory) recordHistoryChange();
 };
 
@@ -669,16 +656,10 @@ const openEditor = (record = null) => {
   const date = record?.created_at ? new Date(record.created_at) : new Date();
   characterDate.dateTime = date.toISOString().slice(0, 10);
   characterDate.textContent = date.toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" });
-  savedPayload = null;
   renderAppearance();
   renderBlocks();
   resetHistory();
-  if (record) {
-    savedPayload = getPayload();
-    characterSaveStatus.textContent = "Saved to cloud";
-  } else {
-    characterSaveStatus.textContent = "Draft not saved";
-  }
+  characterSaveStatus.textContent = "";
   characterName.focus();
 };
 

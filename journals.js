@@ -37,6 +37,7 @@ const undoJournalActionButton = document.querySelector("#undoJournalAction");
 const redoJournalActionButton = document.querySelector("#redoJournalAction");
 const stickySnapToggle = document.querySelector("#stickySnapToggle");
 const editorSaveStatus = document.querySelector("#editorSaveStatus");
+const trashJournalButton = document.querySelector("#trashJournal");
 const breadcrumbCurrent = document.querySelector("#breadcrumbCurrent");
 const journalPageFeedback = document.querySelector("#journalPageFeedback");
 const syncStatus = document.querySelector("#syncStatus");
@@ -727,8 +728,7 @@ const resetJournalView = () => {
   const emptyState = document.createElement("div");
   emptyState.className = "journal-empty-state";
   emptyState.id = "journalEmptyState";
-  emptyState.innerHTML = '<span class="journal-empty-icon" aria-hidden="true">✿</span><p>No journal entries yet</p><small>Your notes and worldbuilding ideas will find a home here.</small><button class="text-action" type="button" id="writeFirstEntry">Write your first entry <span aria-hidden="true">↗</span></button>';
-  emptyState.querySelector("#writeFirstEntry").addEventListener("click", createNewEntry);
+  emptyState.innerHTML = '<span class="journal-empty-icon" aria-hidden="true">✿</span><p>No journal entries yet</p><small>Your notes and worldbuilding ideas will find a home here.</small>';
   journalList.append(emptyState);
   journalPageFeedback.textContent = "";
   searchInput.value = "";
@@ -791,6 +791,7 @@ const loadJournals = async (user) => {
     const { data, error } = await supabaseClient
       .from("journals")
       .select("id, title, body, blocks, settings, created_at")
+      .is("deleted_at", null)
       .order("created_at", { ascending: false });
     if (activeUserId !== user.id) return;
     if (error) throw error;
@@ -816,7 +817,7 @@ const loadJournals = async (user) => {
     if (activeUserId !== user.id) return;
     console.error("Could not load journals:", error);
     setSyncState("error", "Could not load");
-    journalPageFeedback.textContent = "Could not load your journals. Run the updated supabase-schema.sql to add the latest journal blocks and settings columns.";
+    journalPageFeedback.textContent = "Could not load your journals. Run the updated supabase-schema.sql to add the latest journal blocks, settings, and Trash support.";
   }
 };
 
@@ -833,6 +834,7 @@ const openJournalEditor = (row = null) => {
     activeSettings = normalizeSettings(JSON.parse(row.dataset.settings || "{}"));
   }
   activeJournalRow = row;
+  trashJournalButton.hidden = !row;
   journalHome.hidden = true;
   journalEditor.hidden = false;
   appShell.classList.add("is-editor-open");
@@ -844,7 +846,7 @@ const openJournalEditor = (row = null) => {
   renderAppearance();
   renderBlocks();
   resetHistory();
-  editorSaveStatus.textContent = row ? "Saved to cloud" : "Draft not saved";
+  editorSaveStatus.textContent = "";
   journalTitle.focus();
 };
 
@@ -863,18 +865,7 @@ const returnToJournals = () => {
 };
 
 const updateDraftStatus = (trackHistory = true) => {
-  const changed = activeJournalRow
-    ? journalTitle.value.trim() !== activeJournalRow.dataset.title
-      || JSON.stringify(activeBlocks) !== activeJournalRow.dataset.blocks
-      || JSON.stringify(activePages) !== activeJournalRow.dataset.pages
-      || JSON.stringify(activeSettings) !== activeJournalRow.dataset.settings
-    : Boolean(
-      journalTitle.value.trim()
-      || activeBlocks.length
-      || activePages.length > 1
-      || JSON.stringify(activeSettings) !== JSON.stringify(DEFAULT_SETTINGS),
-    );
-  editorSaveStatus.textContent = changed ? "Unsaved changes" : activeJournalRow ? "Saved to cloud" : "Draft not saved";
+  editorSaveStatus.textContent = "";
   if (trackHistory) recordHistoryChange();
 };
 
@@ -884,8 +875,6 @@ sidebarToggle.addEventListener("click", () => {
   sidebarToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
 });
 
-document.querySelector("#startNewJournal").addEventListener("click", createNewEntry);
-document.querySelector("#writeFirstEntry").addEventListener("click", createNewEntry);
 document.querySelector("#backToJournals").addEventListener("click", returnToJournals);
 document.querySelector("#undoJournalAction").addEventListener("click", undoJournalAction);
 document.querySelector("#redoJournalAction").addEventListener("click", redoJournalAction);
@@ -983,6 +972,7 @@ document.querySelector("#saveJournal").addEventListener("click", async () => {
 
   const saveButton = document.querySelector("#saveJournal");
   saveButton.disabled = true;
+  trashJournalButton.disabled = true;
   editorSaveStatus.textContent = "Saving to cloud...";
   setSyncState("syncing", "Saving...");
   try {
@@ -1012,7 +1002,7 @@ document.querySelector("#saveJournal").addEventListener("click", async () => {
     activePageId = activePages[0];
     activeSettings = { ...DEFAULT_SETTINGS };
     resetHistory();
-    editorSaveStatus.textContent = "Saved to cloud";
+    editorSaveStatus.textContent = "";
     setSyncState("synced", "Connected");
     showJournalList();
   } catch (error) {
@@ -1021,6 +1011,39 @@ document.querySelector("#saveJournal").addEventListener("click", async () => {
     setSyncState("error", "Sync failed");
   } finally {
     saveButton.disabled = false;
+    trashJournalButton.disabled = false;
+  }
+});
+
+trashJournalButton.addEventListener("click", async () => {
+  if (!activeJournalRow) return;
+  const journalId = activeJournalRow.dataset.id;
+  const journalLabel = activeJournalRow.dataset.title || "this journal entry";
+  if (!window.confirm(`Move "${journalLabel}" to Trash? You can restore it later. Unsaved edits will be discarded.`)) return;
+
+  const saveButton = document.querySelector("#saveJournal");
+  saveButton.disabled = true;
+  trashJournalButton.disabled = true;
+  editorSaveStatus.textContent = "Moving to Trash...";
+  setSyncState("syncing", "Moving to Trash...");
+  try {
+    const { error } = await supabaseClient
+      .from("journals")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", journalId)
+      .eq("user_id", activeUserId)
+      .select("id")
+      .single();
+    if (error) throw error;
+    window.location.href = "trash.html";
+  } catch (error) {
+    console.error("Could not move journal to Trash:", error);
+    editorSaveStatus.textContent = "Could not move to Trash";
+    setSyncState("error", "Could not move to Trash");
+    journalPageFeedback.textContent = "Could not move this journal entry to Trash. Check your connection and try again.";
+  } finally {
+    saveButton.disabled = false;
+    trashJournalButton.disabled = false;
   }
 });
 

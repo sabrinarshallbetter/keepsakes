@@ -37,6 +37,18 @@
           </div>
         </form>
         <p class="auth-footnote">Your notes are private to your account.</p>
+        <button class="auth-privacy-trigger" id="authPrivacyTrigger" type="button" aria-haspopup="dialog" aria-controls="authPrivacyDialog">Privacy Details</button>
+        <dialog class="auth-ai-privacy-dialog" id="authPrivacyDialog" aria-labelledby="authPrivacyTitle">
+          <div class="auth-ai-privacy-content">
+            <button class="auth-ai-privacy-close" type="button" data-close aria-label="Close privacy details">×</button>
+            <p class="eyebrow section-eyebrow">AI HELPER PRIVACY</p>
+            <h2 id="authPrivacyTitle">How your notes are used</h2>
+            <p>When you send a message, only the characters and journals you select, any .txt or .md files you attach, and your chat messages are sent to OpenAI for that request.</p>
+            <p>Keepsakes does not save attached files or chat history. The helper will not save a character or journal unless you review the draft and choose Create.</p>
+            <p>OpenAI API usage may be billed separately from a ChatGPT subscription.</p>
+            <button class="auth-ai-privacy-done" type="button" data-close>Got it</button>
+          </div>
+        </dialog>
       </div>
     </section>
 
@@ -99,10 +111,16 @@
               <span class="sync-copy"><strong>Cloud storage</strong><small>Not connected</small></span>
               <span class="sync-indicator" aria-hidden="true"></span>
             </div>
-            <button class="new-entry-button" id="addCharacter" type="button">
-              <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg>
-              <span>Add character</span>
-            </button>
+            <details class="create-menu">
+              <summary class="new-entry-button" aria-label="Create a character or journal">
+                <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg>
+                <span>Create new</span>
+              </summary>
+              <div class="create-menu-options">
+                <a class="create-menu-option" href="journals.html?new=1">New journal</a>
+                <a class="create-menu-option" href="characters.html?new=1">New character</a>
+              </div>
+            </details>
           </div>
         </header>
 
@@ -121,10 +139,6 @@
                 <span class="empty-state-icon" aria-hidden="true">✦</span>
                 <div><h3>No characters yet</h3><p>Bring someone new into your world when you're ready.</p></div>
               </div>
-              <button class="add-character-card" type="button" id="addFirstCharacter">
-                <span class="add-character-icon"><svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg></span>
-                <span><strong>Add a character</strong><small>Pages, notes, and details</small></span>
-              </button>
             </div>
           </section>
         </div>
@@ -137,8 +151,11 @@
             </button>
             <button class="editor-history-button" id="undoCharacterAction" type="button" aria-label="Undo last character action" title="Undo (Control/Command+Z)" disabled>↶ Undo</button>
             <button class="editor-history-button" id="redoCharacterAction" type="button" aria-label="Redo character action" title="Redo (Control/Command+Shift+Z)" disabled>↷ Redo</button>
-            <span class="editor-save-status" id="characterSaveStatus" role="status" aria-live="polite">Draft not saved</span>
-            <button class="new-entry-button editor-save-button" id="saveCharacter" type="button">Save character</button>
+            <span class="editor-save-status" id="characterSaveStatus" role="status" aria-live="polite"></span>
+            <div class="editor-action-stack">
+              <button class="new-entry-button editor-save-button" id="saveCharacter" type="button">Save character</button>
+              <button class="trash-action-button" id="trashCharacter" type="button" hidden>Move to Trash</button>
+            </div>
           </div>
           <article class="editor-paper">
             <p class="eyebrow section-eyebrow">CHARACTER PROFILE</p>
@@ -226,6 +243,7 @@
         </section>
       </main>
     </div>
+    <script type="module" src="auth-privacy.js"></script>
     <script type="module" src="characters.js"></script>
   </body>
 </html>

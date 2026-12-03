@@ -15,7 +15,13 @@ const sidebarToggle = document.querySelector("#sidebarToggle");
 const syncStatus = document.querySelector("#syncStatus");
 const accountName = document.querySelector("#accountName");
 const accountEmail = document.querySelector("#accountEmail");
+const trashList = document.querySelector("#trashList");
+const trashEmptyState = document.querySelector("#trashEmptyState");
+const trashPageFeedback = document.querySelector("#trashPageFeedback");
 let supabaseClient = null;
+let activeUserId = null;
+let loadingTrashUserId = null;
+let loadedTrashUserId = null;
 
 const configIsReady = SUPABASE_URL.startsWith("https://")
   && !SUPABASE_URL.includes("YOUR-PROJECT")
@@ -50,7 +56,136 @@ const setSyncState = (state, message) => {
   syncStatus.setAttribute("aria-label", `Cloud storage status: ${message.toLowerCase()}`);
 };
 
+const setTrashFeedback = (message, isError = false) => {
+  trashPageFeedback.textContent = message;
+  trashPageFeedback.dataset.error = String(isError);
+};
+
+const updateTrashEmptyState = () => {
+  trashEmptyState.hidden = Boolean(trashList.querySelector(".trash-entry"));
+};
+
+const performTrashAction = async (record, action, entry) => {
+  const actionButtons = [...entry.querySelectorAll("button")];
+  if (action === "delete" && !window.confirm(`Permanently delete "${record.title}"? This cannot be undone.`)) return;
+
+  const userIdAtAction = activeUserId;
+  actionButtons.forEach((button) => { button.disabled = true; });
+  setTrashFeedback("");
+  setSyncState("syncing", action === "restore" ? "Restoring..." : "Deleting...");
+
+  try {
+    let request = supabaseClient.from(record.kind === "character" ? "characters" : "journals");
+    request = action === "restore"
+      ? request.update({ deleted_at: null })
+      : request.delete();
+    const { error } = await request
+      .eq("id", record.id)
+      .eq("user_id", userIdAtAction)
+      .select("id")
+      .single();
+    if (error) throw error;
+    if (activeUserId !== userIdAtAction) return;
+
+    entry.remove();
+    updateTrashEmptyState();
+    setSyncState("synced", "Connected");
+    setTrashFeedback(action === "restore"
+      ? `"${record.title}" was restored.`
+      : `"${record.title}" was permanently deleted.`);
+  } catch (error) {
+    if (activeUserId !== userIdAtAction) return;
+    console.error(`Could not ${action === "restore" ? "restore" : "permanently delete"} Trash item:`, error);
+    setSyncState("error", action === "restore" ? "Could not restore item" : "Could not delete item");
+    setTrashFeedback(`Could not ${action === "restore" ? "restore" : "permanently delete"} "${record.title}". Check your connection and try again.`, true);
+  } finally {
+    actionButtons.forEach((button) => { button.disabled = false; });
+  }
+};
+
+const createTrashEntry = (record) => {
+  const isCharacter = record.kind === "character";
+  const title = isCharacter ? record.name : record.title;
+  const typeLabel = isCharacter ? "Character" : "Journal entry";
+  const deletedDate = new Date(record.deleted_at);
+  const dateLabel = Number.isNaN(deletedDate.getTime())
+    ? "Recently"
+    : deletedDate.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const entryRecord = { id: record.id, kind: record.kind, title };
+  const entry = document.createElement("article");
+  entry.className = "trash-entry";
+  const copy = document.createElement("div");
+  copy.className = "trash-entry-copy";
+  const type = document.createElement("span");
+  type.className = "trash-entry-type";
+  type.textContent = typeLabel;
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  const date = document.createElement("p");
+  date.textContent = `Moved to Trash ${dateLabel}`;
+  copy.append(type, heading, date);
+
+  const actions = document.createElement("div");
+  actions.className = "trash-entry-actions";
+  const restoreButton = document.createElement("button");
+  restoreButton.className = "trash-action-button";
+  restoreButton.type = "button";
+  restoreButton.textContent = "Restore";
+  restoreButton.setAttribute("aria-label", `Restore ${title}`);
+  restoreButton.addEventListener("click", () => { void performTrashAction(entryRecord, "restore", entry); });
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "trash-action-button trash-permanent-button";
+  deleteButton.type = "button";
+  deleteButton.textContent = "Delete permanently";
+  deleteButton.setAttribute("aria-label", `Permanently delete ${title}`);
+  deleteButton.addEventListener("click", () => { void performTrashAction(entryRecord, "delete", entry); });
+  actions.append(restoreButton, deleteButton);
+  entry.append(copy, actions);
+  return entry;
+};
+
+const loadTrash = async (userId) => {
+  if (!trashList || loadingTrashUserId === userId || loadedTrashUserId === userId) return;
+  loadingTrashUserId = userId;
+  setSyncState("syncing", "Loading Trash...");
+  setTrashFeedback("");
+  trashEmptyState.hidden = true;
+
+  try {
+    const [charactersResult, journalsResult] = await Promise.all([
+      supabaseClient.from("characters").select("id, name, deleted_at").eq("user_id", userId).not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+      supabaseClient.from("journals").select("id, title, deleted_at").eq("user_id", userId).not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+    ]);
+    if (activeUserId !== userId) return;
+    if (charactersResult.error) throw charactersResult.error;
+    if (journalsResult.error) throw journalsResult.error;
+
+    const records = [
+      ...(charactersResult.data || []).map((record) => ({ ...record, kind: "character" })),
+      ...(journalsResult.data || []).map((record) => ({ ...record, kind: "journal" })),
+    ].sort((first, second) => new Date(second.deleted_at).getTime() - new Date(first.deleted_at).getTime());
+    trashList.querySelectorAll(".trash-entry").forEach((entry) => entry.remove());
+    records.forEach((record) => trashList.insertBefore(createTrashEntry(record), trashEmptyState));
+    updateTrashEmptyState();
+    loadedTrashUserId = userId;
+    setSyncState("synced", "Connected");
+  } catch (error) {
+    if (activeUserId !== userId) return;
+    console.error("Could not load Trash:", error);
+    const trashSchemaMissing = error?.code === "42703" && error.message?.includes("deleted_at");
+    setSyncState("error", trashSchemaMissing ? "Schema update needed" : "Could not load Trash");
+    setTrashFeedback(trashSchemaMissing
+      ? "Trash needs the updated supabase-schema.sql. Run it in the Supabase SQL Editor, then reload this page."
+      : "Could not load Trash. Check your connection and try again.", true);
+  } finally {
+    if (loadingTrashUserId === userId) loadingTrashUserId = null;
+  }
+};
+
 const showSignedOut = () => {
+  activeUserId = null;
+  loadingTrashUserId = null;
+  loadedTrashUserId = null;
   appShell.hidden = true;
   authScreen.hidden = false;
   authPassword.value = "";
@@ -58,12 +193,14 @@ const showSignedOut = () => {
 };
 
 const showSignedIn = (user) => {
+  activeUserId = user.id;
   authScreen.hidden = true;
   appShell.hidden = false;
   accountName.textContent = user.email?.split("@")[0] || "Your account";
   accountEmail.textContent = user.email || "Sign out";
   document.querySelector(".avatar-you").textContent = (user.email?.charAt(0) || "K").toUpperCase();
   setSyncState("synced", "Connected");
+  if (trashList) void loadTrash(user.id);
 };
 
 sidebarToggle.addEventListener("click", () => {

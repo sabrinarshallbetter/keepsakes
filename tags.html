@@ -35,6 +35,18 @@
           </div>
         </form>
         <p class="auth-footnote">Your notes are private to your account.</p>
+        <button class="auth-privacy-trigger" id="authPrivacyTrigger" type="button" aria-haspopup="dialog" aria-controls="authPrivacyDialog">Privacy Details</button>
+        <dialog class="auth-ai-privacy-dialog" id="authPrivacyDialog" aria-labelledby="authPrivacyTitle">
+          <div class="auth-ai-privacy-content">
+            <button class="auth-ai-privacy-close" type="button" data-close aria-label="Close privacy details">×</button>
+            <p class="eyebrow section-eyebrow">AI HELPER PRIVACY</p>
+            <h2 id="authPrivacyTitle">How your notes are used</h2>
+            <p>When you send a message, only the characters and journals you select, any .txt or .md files you attach, and your chat messages are sent to OpenAI for that request.</p>
+            <p>Keepsakes does not save attached files or chat history. The helper will not save a character or journal unless you review the draft and choose Create.</p>
+            <p>OpenAI API usage may be billed separately from a ChatGPT subscription.</p>
+            <button class="auth-ai-privacy-done" type="button" data-close>Got it</button>
+          </div>
+        </dialog>
       </div>
     </section>
 
@@ -66,6 +78,16 @@
               <span class="sync-icon" aria-hidden="true"><svg viewbox="0 0 24 24" fill="none"><path d="M7.2 18.5h10.3a4 4 0 0 0 .4-8 6.1 6.1 0 0 0-11.7-1.2 4.6 4.6 0 0 0 1 9.2Z" /><path d="M12 11.5v6m-2.4-2.4L12 17.5l2.4-2.4" /></svg></span>
               <span class="sync-copy"><strong>Cloud storage</strong><small>Not connected</small></span><span class="sync-indicator" aria-hidden="true"></span>
             </div>
+            <details class="create-menu">
+              <summary class="new-entry-button" aria-label="Create a character or journal">
+                <svg viewbox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg>
+                <span>Create new</span>
+              </summary>
+              <div class="create-menu-options">
+                <a class="create-menu-option" href="journals.html?new=1">New journal</a>
+                <a class="create-menu-option" href="characters.html?new=1">New character</a>
+              </div>
+            </details>
           </div>
         </header>
         <div class="home-content collection-page">
@@ -79,6 +101,7 @@
         </div>
       </main>
     </div>
+    <script type="module" src="auth-privacy.js"></script>
     <script type="module" src="collection-page.js"></script>
   </body>
 </html>

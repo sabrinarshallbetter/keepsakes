@@ -30,6 +30,12 @@ alter table public.characters
 alter table public.characters
   add column if not exists settings jsonb not null default '{}'::jsonb;
 
+alter table public.characters
+  add column if not exists deleted_at timestamptz;
+
+alter table public.journals
+  add column if not exists deleted_at timestamptz;
+
 update public.characters
 set blocks = jsonb_build_array(
   jsonb_build_object(
@@ -56,6 +62,10 @@ create index if not exists characters_user_created_idx
   on public.characters (user_id, created_at desc);
 create index if not exists journals_user_created_idx
   on public.journals (user_id, created_at desc);
+create index if not exists characters_user_deleted_idx
+  on public.characters (user_id, deleted_at desc);
+create index if not exists journals_user_deleted_idx
+  on public.journals (user_id, deleted_at desc);
 
 alter table public.characters enable row level security;
 alter table public.journals enable row level security;

@@ -131,7 +131,8 @@ Deno.serve(async (request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const openAiApiKey = Deno.env.get("OPENAI_API_KEY");
-  if (!supabaseUrl || !serviceRoleKey || !openAiApiKey) {
+  const allowedEmail = Deno.env.get("AI_ALLOWED_EMAIL")?.trim().toLowerCase();
+  if (!supabaseUrl || !serviceRoleKey || !openAiApiKey || !allowedEmail) {
     return reply(503, { error: "The Keepsakes assistant has not been configured yet." });
   }
 
@@ -167,6 +168,9 @@ Deno.serve(async (request) => {
   });
   const { data: userResult, error: userError } = await supabase.auth.getUser(token);
   if (userError || !userResult.user) return reply(401, { error: "Your sign-in could not be verified. Sign in again." });
+  if (userResult.user.email?.trim().toLowerCase() !== allowedEmail) {
+    return reply(403, { error: "The Keepsakes assistant is only available to its owner account." });
+  }
   const userId = userResult.user.id;
 
   const { data: quotaAvailable, error: quotaError } = await supabase.rpc(
@@ -187,6 +191,7 @@ Deno.serve(async (request) => {
       .from("characters")
       .select("id, name, description")
       .eq("user_id", userId)
+      .is("deleted_at", null)
       .in("id", sourceIds.characters);
     if (error) {
       console.error("Could not load selected characters:", error.message);
@@ -204,6 +209,7 @@ Deno.serve(async (request) => {
       .from("journals")
       .select("id, title, body")
       .eq("user_id", userId)
+      .is("deleted_at", null)
       .in("id", sourceIds.journals);
     if (error) {
       console.error("Could not load selected journals:", error.message);

@@ -18,6 +18,7 @@ const characterEditor = document.querySelector("#characterEditor");
 const characterGrid = document.querySelector("#characterGrid");
 const characterName = document.querySelector("#characterName");
 const characterSaveStatus = document.querySelector("#characterSaveStatus");
+const trashCharacterButton = document.querySelector("#trashCharacter");
 const characterPageFeedback = document.querySelector("#characterPageFeedback");
 const breadcrumbCurrent = document.querySelector("#breadcrumbCurrent");
 const syncStatus = document.querySelector("#syncStatus");
@@ -90,7 +91,7 @@ const createCharacterCard = (record) => {
   card.innerHTML = '<div class="character-portrait portrait-new"><span class="portrait-initial"></span><span class="portrait-sparkle">✦</span></div><div class="character-info"><h3></h3><p></p><div class="character-tags"><span>Unsorted</span></div></div>';
   updateCharacterCard(card, record);
   connectCharacterCard(card);
-  document.querySelector("#addFirstCharacter").before(card);
+  characterGrid.append(card);
   return card;
 };
 
@@ -144,6 +145,7 @@ const loadCharacters = async (user) => {
     const { data, error } = await supabaseClient
       .from("characters")
       .select("id, name, description, blocks, settings, created_at")
+      .is("deleted_at", null)
       .order("created_at", { ascending: false });
     if (activeUserId !== user.id) return;
     if (error) throw error;
@@ -169,7 +171,7 @@ const loadCharacters = async (user) => {
     if (activeUserId !== user.id) return;
     console.error("Could not load characters:", error);
     setSyncState("error", "Could not load");
-    characterPageFeedback.textContent = "Could not load your characters. Run the updated supabase-schema.sql to add character profile pages and settings, then try again.";
+    characterPageFeedback.textContent = "Could not load your characters. Run the updated supabase-schema.sql to add character profile pages, settings, and Trash support, then try again.";
   }
 };
 
@@ -187,11 +189,12 @@ const openCharacterEditor = (card = null) => {
     characterEditorController.open(null);
   }
   activeCharacterCard = card;
+  trashCharacterButton.hidden = !card;
   characterHome.hidden = true;
   characterEditor.hidden = false;
   appShell.classList.add("is-editor-open");
   breadcrumbCurrent.textContent = card ? "Edit character" : "New character";
-  characterSaveStatus.textContent = card ? "Saved to cloud" : "Draft not saved";
+  characterSaveStatus.textContent = "";
 };
 
 const createNewCharacter = () => {
@@ -209,8 +212,6 @@ sidebarToggle.addEventListener("click", () => {
   sidebarToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
 });
 
-document.querySelector("#addCharacter").addEventListener("click", createNewCharacter);
-document.querySelector("#addFirstCharacter").addEventListener("click", createNewCharacter);
 document.querySelector("#backToCharacters").addEventListener("click", returnToCharacters);
 
 searchInput.addEventListener("input", () => {
@@ -237,6 +238,7 @@ document.querySelector("#saveCharacter").addEventListener("click", async () => {
 
   const saveButton = document.querySelector("#saveCharacter");
   saveButton.disabled = true;
+  trashCharacterButton.disabled = true;
   characterSaveStatus.textContent = "Saving to cloud...";
   setSyncState("syncing", "Saving...");
   try {
@@ -252,7 +254,7 @@ document.querySelector("#saveCharacter").addEventListener("click", async () => {
     if (activeCharacterCard) characterGrid.prepend(card);
     characterEditorController.saved(data);
     activeCharacterCard = null;
-    characterSaveStatus.textContent = "Saved to cloud";
+    characterSaveStatus.textContent = "";
     setSyncState("synced", "Connected");
     showCharacterList();
   } catch (error) {
@@ -261,6 +263,39 @@ document.querySelector("#saveCharacter").addEventListener("click", async () => {
     setSyncState("error", "Sync failed");
   } finally {
     saveButton.disabled = false;
+    trashCharacterButton.disabled = false;
+  }
+});
+
+trashCharacterButton.addEventListener("click", async () => {
+  if (!activeCharacterCard) return;
+  const characterId = activeCharacterCard.dataset.id;
+  const characterLabel = activeCharacterCard.dataset.name || "this character";
+  if (!window.confirm(`Move "${characterLabel}" to Trash? You can restore it later. Unsaved edits will be discarded.`)) return;
+
+  const saveButton = document.querySelector("#saveCharacter");
+  saveButton.disabled = true;
+  trashCharacterButton.disabled = true;
+  characterSaveStatus.textContent = "Moving to Trash...";
+  setSyncState("syncing", "Moving to Trash...");
+  try {
+    const { error } = await supabaseClient
+      .from("characters")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", characterId)
+      .eq("user_id", activeUserId)
+      .select("id")
+      .single();
+    if (error) throw error;
+    window.location.href = "trash.html";
+  } catch (error) {
+    console.error("Could not move character to Trash:", error);
+    characterSaveStatus.textContent = "Could not move to Trash";
+    setSyncState("error", "Could not move to Trash");
+    characterPageFeedback.textContent = "Could not move this character to Trash. Check your connection and try again.";
+  } finally {
+    saveButton.disabled = false;
+    trashCharacterButton.disabled = false;
   }
 });
 

@@ -74,7 +74,6 @@ export const mountDocumentAssistant = (supabaseClient) => {
         <div><p class="eyebrow section-eyebrow">YOUR KEEPSAKES COMPANION</p><h2>Writing helper</h2></div>
         <button class="document-assistant-close" type="button" aria-label="Close assistant">×</button>
       </header>
-      <p class="document-assistant-privacy">Only the characters, journals, or .txt/.md files you select and your chat are sent to OpenAI. Files are not saved by Keepsakes. Review every draft; nothing is saved until you choose Create. API use is billed separately from ChatGPT.</p>
       <section class="document-assistant-sources" aria-labelledby="documentAssistantSourcesTitle">
         <h3 id="documentAssistantSourcesTitle">Use as reference (optional)</h3>
         <p class="document-assistant-hint">Choose up to 12 saved notes or attach up to 3 .txt/.md files (16,000 characters each). Your other Keepsakes content stays private.</p>
@@ -228,8 +227,8 @@ export const mountDocumentAssistant = (supabaseClient) => {
     setStatus("Loading your reference list...");
     try {
       const [charactersResult, journalsResult] = await Promise.all([
-        supabaseClient.from("characters").select("id, name").order("name"),
-        supabaseClient.from("journals").select("id, title, created_at").order("created_at", { ascending: false }),
+      supabaseClient.from("characters").select("id, name").is("deleted_at", null).order("name"),
+      supabaseClient.from("journals").select("id, title, created_at").is("deleted_at", null).order("created_at", { ascending: false }),
       ]);
       if (charactersResult.error) throw charactersResult.error;
       if (journalsResult.error) throw journalsResult.error;
